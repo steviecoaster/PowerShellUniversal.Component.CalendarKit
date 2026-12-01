@@ -1,93 +1,82 @@
-# Supply your own events
+# Save events with New-UDCalendarKit
 
-[Back to CalendarKit](../README.md) | [Command reference](command-reference.md)
+[Back to CalendarKit](../README.md)
 
-`New-UDCalendarKit` needs neither SQLite nor the CalendarKit API. Your app supplies
-the events and decides what happens when they change. This is a complete
-app with an event tomorrow:
+This example gives you a calendar that saves your changes. Create, edit, and
+delete events using the calendar's own controls.
+
+## 1. Before you start
+
+[Install the module and SQLite](getting-started.md#1-build-and-install-the-module)
+on your PSU server. The account running PSU must be able to run `sqlite3` and
+write to the database folder.
+
+On Windows, events are saved to `C:\ProgramData\CalendarKit\CalendarKit.db`
+unless you have [configured another location](getting-started.md#2-make-sqlite-available-to-psu).
+
+**Only give trusted people access to this app.** Everyone with access can edit
+all its events. For different permissions per user, use
+[New-UDManagedCalendarKit](managed-calendar.md) instead.
+
+## 2. Paste this into your PSU app script
 
 ```powershell
-$moduleParameters = @{
-    Name = 'PowerShellUniversal.Component.CalendarKit'
-    ErrorAction = 'Stop'
-}
-Import-Module @moduleParameters
+Import-Module PowerShellUniversal.Component.CalendarKit
+Initialize-UDCalendarSqlite
 
-$appParameters = @{
-    Title = 'Meeting schedule'
-    Content = {
-        $start = (Get-Date).Date.AddDays(1).AddHours(18)
-        $events = @(
-            @{
-                id = 'user-group'
-                title = 'User-group meeting'
-                start = $start.ToString('o')
-                end = $start.AddHours(1).ToString('o')
-                allDay = $false
+New-UDApp -Title 'Team schedule' -Content {
+    $calendar = @{
+        Id = 'team-schedule'
+        InitialEvents = @(Get-UDCalendarEvent)
+        OnEventAdd = {
+            try {
+                $null = Save-UDCalendarEvent -Mode Create -EventData $EventData
+            } catch {
+                Show-UDToast -Message "Could not save event: $($_.Exception.Message)"
             }
-        )
-
-        $calendarParameters = @{
-            Id = 'meetings'
-            InitialEvents = $events
-            DefaultView = 'week'
-            OnEventAdd = {
-                $toastParameters = @{ Message = "Added: $($EventData.title)" }
-                Show-UDToast @toastParameters
-            }
-            OnEventUpdate = {
-                $toastParameters = @{ Message = "Changed: $($EventData.title)" }
-                Show-UDToast @toastParameters
-            }
-            OnEventDelete = {
-                $toastParameters = @{ Message = "Deleted: $($EventData.id)" }
-                Show-UDToast @toastParameters
-            }
+            Set-UDCalendarEvent -Id 'team-schedule' -Events @(Get-UDCalendarEvent)
         }
-        New-UDCalendarKit @calendarParameters
+        OnEventUpdate = {
+            try {
+                $null = Save-UDCalendarEvent -Mode Update -EventData $EventData
+            } catch {
+                Show-UDToast -Message "Could not save changes: $($_.Exception.Message)"
+            }
+            Set-UDCalendarEvent -Id 'team-schedule' -Events @(Get-UDCalendarEvent)
+        }
+        OnEventDelete = {
+            try {
+                Remove-UDCalendarEvent -Id $EventData.id
+            } catch {
+                Show-UDToast -Message "Could not delete event: $($_.Exception.Message)"
+            }
+            Set-UDCalendarEvent -Id 'team-schedule' -Events @(Get-UDCalendarEvent)
+        }
     }
+    New-UDCalendarKit @calendar
 }
-New-UDApp @appParameters
 ```
 
-Those callbacks demonstrate the events; **toasts do not save anything**. Without
-your own persistence, reloading the component restores its initial data. Each
-callback receives the event in `$EventData`. Use the update callback to update
-the existing record by ID, not insert another one.
+That's the complete app. No separate API or extra buttons are needed.
 
-If you want automatic API/SQLite persistence instead, use the
-[managed calendar](managed-calendar.md).
+## 3. Try it
 
-## Push browser updates
+1. Open the app. The calendar starts empty if you have no saved events.
+2. Click **Create**, enter a meeting, and save it.
+3. Reload the page. Your meeting should still be there.
+4. Edit or delete it, then reload again to check that change was saved too.
 
-From a PSU app endpoint, you can also push data into an existing `New-UDCalendarKit`:
+## What the commands do
 
-```powershell
-$addParameters = @{
-    Id = 'meetings'
-    EventData = @{
-        id = 'planning'
-        title = 'Planning meeting'
-        start = '2026-12-10T10:00:00'
-        end = '2026-12-10T11:00:00'
-    }
-}
-Add-UDCalendarEvent @addParameters
+- `Get-UDCalendarEvent` loads your saved meetings.
+- `Save-UDCalendarEvent` saves a new meeting or an edit.
+- `Remove-UDCalendarEvent` deletes a meeting.
+- `Set-UDCalendarEvent` refreshes the calendar from the saved meetings.
 
-# Replace the whole displayed list, or clear it.
-$refreshParameters = @{
-    Id = 'meetings'
-    Events = @(Get-UDCalendarEvent)
-}
-Set-UDCalendarEvent @refreshParameters
-$refreshParameters.Events = @()
-Set-UDCalendarEvent @refreshParameters
-```
+`$EventData` is the meeting you just created, edited, or deleted.
+The `OnEvent...` blocks run automatically when you make those changes.
+If saving fails, the app shows an error and puts the calendar back to its saved
+state.
 
-These are browser updates, not database writes, and they do not invoke event
-callbacks. The `Get-UDCalendarEvent` line requires SQLite; it reads persisted
-events from the Default calendar.
-
-See [display options](managed-calendar.md#display-options) for shared view and
-layout settings, and [stored data and dates](stored-data.md#dates) for timed and
-all-day event formats.
+You do not need `Add-UDCalendarEvent` for this example.
+To see changes made by someone in another browser, reload the page.

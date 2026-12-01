@@ -37,14 +37,67 @@ permission-related UI limitations.
 
 ## Calendar implementations
 
-- `New-UDCalendarKit` creates an app-controlled calendar. `New-UDManagedCalendarKit`
-  uses the authenticated API and supports calendar administration.
+- `New-UDCalendarKit` creates an app-controlled calendar: supply events and
+  callbacks, with no SQLite or included API required.
+- `New-UDManagedCalendarKit` uses the authenticated API, persists events in
+  SQLite, and supports calendar administration and permissions.
 
 Both commands follow the app theme by default. Choose `-Theme calm`,
 `-Theme vivid`, or `-Theme editorial` for a CalendarKit preset instead.
 
 CalendarKit Pro requires the PSU host to provide React 18 or 19. Verify the React
 version in your PSU deployment before using these commands.
+
+## Quick start: supply your own events
+
+Use this as a PSU app script after installing the module:
+
+```powershell
+Import-Module PowerShellUniversal.Component.CalendarKit
+
+New-UDApp -Title 'Team schedule' -Content {
+    $start = (Get-Date).Date.AddHours(10)
+    $calendarParameters = @{
+        Id = 'team-schedule'
+        DefaultView = 'week'
+        WeekStartsOn = 1
+        Height = 720
+        InitialEvents = @(
+            @{
+                id = 'design-review'
+                title = 'Design review'
+                start = $start.ToString('o')
+                end = $start.AddHours(1).ToString('o')
+                location = 'Meeting room A'
+                description = 'Review the next release together.'
+            }
+        )
+        OnEventAdd = {
+            Show-UDToast -Message "Created: $($EventData.title)"
+        }
+        OnEventUpdate = {
+            Show-UDToast -Message "Updated: $($EventData.title)"
+        }
+        OnEventDelete = {
+            Show-UDToast -Message "Deleted: $($EventData.id)"
+        }
+    }
+    New-UDCalendarKit @calendarParameters
+}
+```
+
+This renders the native calendar and event editor, following your app's theme.
+**The callbacks above only show toasts; they do not save changes.** Edits remain
+in the browser until reload. Connect the callbacks to your own backend, using
+`$EventData.id` to update or delete existing records.
+
+**Want events to survive a page reload?** Follow
+[Save events to a database](docs/app-controlled-calendar.md).
+It includes a complete app you can paste into PSU, explains each command, and
+shows how to test saving, editing, and deleting.
+
+**Want saving and user permissions handled for you?** Use
+[`New-UDManagedCalendarKit`](docs/getting-started.md) instead.
 
 ## Table of contents
 
