@@ -16,7 +16,7 @@ An access mismatch throws UnauthorizedAccessException; it is not authorization.
 .EXAMPLE
 $removeParameters = @{ Id = 'retired-team' }
 Remove-UDCalendar @removeParameters
-Deletes the specified calendar if it exists and is empty.
+# Deletes the specified calendar if it exists and is empty.
 .OUTPUTS
 None.
 #>

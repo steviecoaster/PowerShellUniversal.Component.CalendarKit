@@ -1,8 +1,12 @@
 function Invoke-UDCalendarApi {
     <#
 .SYNOPSIS
-Handles authenticated calendar event API operations.
+Handles calendar event API operations for a PSU endpoint.
 .DESCRIPTION
+This handler trusts the Identity and Roles supplied by its caller; it does not
+authenticate requests itself. Use the included PSU endpoints, which require
+authentication, and never take Identity or Roles from client request data.
+PSU app tokens can authenticate API clients using a Bearer authorization header.
 Requires view permission for GET and edit permission for writes. Reads collections
 or individual events, creates events with POST, replaces events with PUT, and
 deletes events with DELETE. Returns PSU responses with status 200, 201, or 204
@@ -35,7 +39,7 @@ $apiParameters = @{
     Roles = @($Roles)
 }
 Invoke-UDCalendarApi @apiParameters
-Delegates a PSU event endpoint request to the API handler.
+# Delegates a PSU event endpoint request to the API handler.
 .OUTPUTS
 System.Object
     The response produced by New-PSUApiResponse, with JSON except for status 204.

@@ -6,7 +6,9 @@ Creates an API-backed CalendarKit Pro calendar.
 Loads calendars and events from the authenticated CalendarKit API and persists
 event changes through that API. Includes calendar management and permission controls.
 Cross-calendar event moves are not supported. Requires a PSU host that provides
-React 18 or 19.
+React 18 or 19. Browser requests use the signed-in user's same-origin credentials;
+the included authenticated API endpoints and sqlite3 must be available. Changes
+from other clients are not automatically pushed to open calendars.
 .PARAMETER Id
 Unique component ID. Defaults to a new GUID.
 .PARAMETER DefaultView
@@ -35,7 +37,7 @@ $calendarParameters = @{
     Theme = 'vivid'
 }
 New-UDManagedCalendarKit @calendarParameters
-Displays API-accessible calendars and persists event changes.
+# Displays API-accessible calendars and persists event changes.
 .OUTPUTS
 System.Collections.Hashtable
     The ud-managed-calendar-kit component description consumed by PSU.

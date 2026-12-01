@@ -13,7 +13,7 @@ Optional calendar ID filter. No matching calendar produces no output.
 .EXAMPLE
 $calendarParameters = @{ Id = 'default' }
 Get-UDCalendar @calendarParameters
-Reads the default calendar and its grants.
+# Reads the default calendar and its grants.
 .OUTPUTS
 System.Management.Automation.PSCustomObject
     Calendar metadata, grant fields, and internal _accessJson concurrency value.

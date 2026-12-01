@@ -19,7 +19,7 @@ This guard does not replace authorization.
 .EXAMPLE
 $eventParameters = @{ CalendarId = 'default' }
 Get-UDCalendarEvent @eventParameters
-Lists events in the default calendar.
+# Lists events in the default calendar.
 .OUTPUTS
 System.Management.Automation.PSCustomObject
     Event objects with core fields, extendedProps, and stored CalendarKit details.

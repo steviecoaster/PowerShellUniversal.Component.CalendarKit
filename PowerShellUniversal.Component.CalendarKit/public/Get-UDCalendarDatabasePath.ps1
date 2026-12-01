@@ -8,7 +8,7 @@ under ProgramData on Windows or HOME on other platforms. Does not create files.
 Throws when the required platform environment variable is missing.
 .EXAMPLE
 Get-UDCalendarDatabasePath
-Returns the database path used by the data and API functions.
+# Returns the database path used by the data and API functions.
 .OUTPUTS
 System.String
     The configured or default database path.

@@ -16,7 +16,7 @@ $sqliteParameters = @{
     Query = 'SELECT id FROM calendars;'
 }
 Invoke-CalendarSqlite @sqliteParameters
-Returns calendar IDs from the database.
+# Returns calendar IDs from the database.
 .OUTPUTS
 System.Object
     Deserialized result rows, or no output for statements without results.

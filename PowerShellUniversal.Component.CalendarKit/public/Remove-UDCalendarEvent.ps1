@@ -19,7 +19,7 @@ An access mismatch throws UnauthorizedAccessException; it is not authorization.
 .EXAMPLE
 $removeParameters = @{ Id = 'meeting-1'; CalendarId = 'default' }
 Remove-UDCalendarEvent @removeParameters
-Deletes the stored event from the default calendar.
+# Deletes the stored event from the default calendar.
 .OUTPUTS
 None.
 #>

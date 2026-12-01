@@ -10,7 +10,7 @@ Value to encode as text, or null.
 .EXAMPLE
 $literalParameters = @{ Value = "O'Brien" }
 ConvertTo-CalendarSqlLiteral @literalParameters
-Returns a SQLite expression representing the supplied text.
+# Returns a SQLite expression representing the supplied text.
 .OUTPUTS
 System.String
     SQL NULL or a CAST of a hexadecimal blob to TEXT.

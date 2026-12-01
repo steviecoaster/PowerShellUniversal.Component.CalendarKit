@@ -11,10 +11,12 @@ Use Invoke-UDCalendarApi for user requests. All-day end dates are exclusive.
 SQLite database path. Defaults to Get-UDCalendarDatabasePath.
 .PARAMETER EventData
 Hashtable or custom object with required title and start, optional id, end,
-boolean allDay, and extendedProps. Dates must be parseable ISO dates or timestamps;
-end, when supplied, must follow start. An omitted ID is generated. Updates replace
-event fields, so supply the full event object. CalendarKit event details including
-description, location, recurrence, guests, reminders, and attachments are stored.
+boolean allDay, and extendedProps. Use ISO dates or timestamps; end, when supplied,
+must follow start. An omitted ID is generated, so provide the existing ID for an
+update. Updates replace event fields, so supply the full event object. Supported
+CalendarKit details include description, location, recurrence, guests, reminders,
+and attachments; other top-level fields are not stored. Guests and reminders are
+data only: this command does not send invitations or notifications.
 .PARAMETER Mode
 Upsert (default) creates or replaces. Create rejects an existing ID.
 Update requires an existing event in the specified calendar.
@@ -34,7 +36,7 @@ $eventParameters = @{
     }
 }
 Save-UDCalendarEvent @eventParameters
-Creates a timed event with a generated ID in the default calendar.
+# Creates a timed event with a generated ID in the default calendar.
 .OUTPUTS
 System.Management.Automation.PSCustomObject
     The saved event read back from SQLite.

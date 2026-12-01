@@ -23,7 +23,7 @@ $accessParameters = @{
     Action = 'View'
 }
 Test-CalendarAccess @accessParameters
-Checks whether the caller can view the supplied calendar.
+# Checks whether the caller can view the supplied calendar.
 .OUTPUTS
 System.Boolean
     True when the caller has the requested permission; otherwise false.

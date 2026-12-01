@@ -11,7 +11,9 @@ All-day end dates are exclusive; timed callback dates are ISO 8601 timestamps.
 .PARAMETER Id
 Unique component ID. Defaults to a new GUID.
 .PARAMETER InitialEvents
-Initial event array with id, title, start, end, and optional allDay and extendedProps.
+Initial event array with title, start, and optional id, end, allDay, and
+extendedProps. The browser generates missing IDs and defaults a missing end to
+one day after start for all-day events or one hour after start for timed events.
 .PARAMETER DefaultView
 Initial CalendarKit view: month, week, day, or agenda. Defaults to week.
 .PARAMETER WeekStartsOn
@@ -46,7 +48,7 @@ $calendarParameters = @{
     OnEventAdd = { Show-UDToast -Message "Added $($EventData.title)" }
 }
 New-UDCalendarKit @calendarParameters
-Creates a CalendarKit Pro calendar.
+# Creates a CalendarKit Pro calendar.
 .OUTPUTS
 System.Collections.Hashtable
     The ud-calendar-kit component description consumed by PSU.

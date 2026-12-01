@@ -10,7 +10,7 @@ Date or other value to normalize.
 .EXAMPLE
 $dateParameters = @{ Value = [datetimeoffset]'2026-12-01T18:00:00Z' }
 ConvertTo-CalendarDateText @dateParameters
-Returns an ISO 8601 round-trip timestamp.
+# Returns an ISO 8601 round-trip timestamp.
 .OUTPUTS
 System.Object
     A string for date objects, or the unchanged input value.

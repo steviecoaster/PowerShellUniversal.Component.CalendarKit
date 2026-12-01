@@ -12,7 +12,7 @@ $eventParameters = @{
     Event = [pscustomobject]@{ id = '1'; title = 'Meeting' }
 }
 ConvertTo-UDCalendarEventHashtable @eventParameters
-Returns a hashtable containing the object's properties.
+# Returns a hashtable containing the object's properties.
 .OUTPUTS
 System.Collections.Hashtable
     A shallow copy of the event properties.

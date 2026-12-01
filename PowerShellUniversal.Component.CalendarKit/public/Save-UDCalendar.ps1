@@ -30,7 +30,7 @@ $calendarParameters = @{
     }
 }
 Save-UDCalendar @calendarParameters
-Creates a calendar viewable by the Readers role.
+# Creates a calendar viewable by the Readers role.
 .OUTPUTS
 System.Management.Automation.PSCustomObject
     Saved calendar metadata and normalized grants.

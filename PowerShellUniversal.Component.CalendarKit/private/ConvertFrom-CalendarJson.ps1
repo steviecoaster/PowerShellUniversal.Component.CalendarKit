@@ -10,7 +10,7 @@ JSON text to deserialize.
 .EXAMPLE
 $jsonParameters = @{ Json = '{"title":"Meeting","start":"2026-12-01"}' }
 ConvertFrom-CalendarJson @jsonParameters
-Deserializes an event object.
+# Deserializes an event object.
 .OUTPUTS
 System.Object
     The value produced by ConvertFrom-Json.

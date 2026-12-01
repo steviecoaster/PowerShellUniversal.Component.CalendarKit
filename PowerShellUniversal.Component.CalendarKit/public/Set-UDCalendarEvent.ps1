@@ -20,12 +20,12 @@ start/end may be strings (ISO 8601) or DateTime/DateTimeOffset.
 .EXAMPLE
 $refreshParameters = @{ Id = 'calendar1'; Events = @(Get-UDCalendarEvent) }
 Set-UDCalendarEvent @refreshParameters
-Replaces the displayed events with the default calendar's stored events.
+# Replaces the displayed events with the default calendar's stored events.
 
 .EXAMPLE
 $clearParameters = @{ Id = 'calendar1'; Events = @() }
 Set-UDCalendarEvent @clearParameters
-Clears the displayed events without deleting persisted data.
+# Clears the displayed events without deleting persisted data.
 
 .OUTPUTS
 None.

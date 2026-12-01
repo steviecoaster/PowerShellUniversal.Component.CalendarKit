@@ -10,7 +10,7 @@ all authenticated users to view and edit. Requires sqlite3 on PATH.
 SQLite database path. Defaults to Get-UDCalendarDatabasePath.
 .EXAMPLE
 Initialize-UDCalendarSqlite
-Initializes the configured database.
+# Initializes the configured database.
 .OUTPUTS
 None.
 #>

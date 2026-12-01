@@ -1,6 +1,6 @@
 # CalendarKit quick reference
 
-This reference covers all 16 exported commands. For installation and app setup,
+This reference covers all 14 exported commands. For installation and app setup,
 start with the [setup guide](getting-started.md).
 For a worked example with real PSU screenshots, see the
 [viewer/editor permissions walkthrough](calendar-permissions-walkthrough.md).

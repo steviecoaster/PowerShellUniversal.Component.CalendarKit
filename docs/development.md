@@ -23,6 +23,10 @@ $exampleParameters = @{ Name = 'Save-UDCalendarEvent'; Examples = $true }
 Get-Help @exampleParameters
 ```
 
+The comment-help test checks parameter documentation and parses examples for
+all functions, then checks rendered help for exported commands in both the source
+and built modules.
+
 ## Tests
 
 After building, run:

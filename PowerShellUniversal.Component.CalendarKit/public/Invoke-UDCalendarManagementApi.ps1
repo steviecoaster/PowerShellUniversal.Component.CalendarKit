@@ -1,14 +1,17 @@
 function Invoke-UDCalendarManagementApi {
     <#
 .SYNOPSIS
-Handles authenticated calendar metadata API operations.
+Handles calendar metadata API operations for a PSU endpoint.
 .DESCRIPTION
+This handler trusts the Identity and Roles supplied by its caller; it does not
+authenticate requests itself. Use the included PSU endpoints, which require
+authentication, and never take Identity or Roles from client request data.
+PSU app tokens can authenticate API clients using a Bearer authorization header.
 GET returns accessible calendars and effective permissions; grant details are
 visible only to managers. Collection GET returns calendars and canCreate.
 POST requires the Administrator, CalendarKit, or CalendarKitEnterprise role.
-PUT and DELETE require
-calendar management permission. The default calendar and nonempty calendars
-cannot be deleted. Returns 200, 201, or 204 on success, or 400, 403, 404, 409,
+PUT and DELETE require calendar management permission. The default calendar and
+nonempty calendars cannot be deleted. Returns 200, 201, or 204 on success, or 400, 403, 404, 409,
 or 500 on failure. Unexpected errors are logged. Requires PSU and sqlite3.
 .PARAMETER Method
 HTTP method: GET, POST, PUT, or DELETE.
@@ -34,7 +37,7 @@ $apiParameters = @{
     Roles = @($Roles)
 }
 Invoke-UDCalendarManagementApi @apiParameters
-Delegates a PSU calendar metadata endpoint request to the handler.
+# Delegates a PSU calendar metadata endpoint request to the handler.
 .OUTPUTS
 System.Object
     The response produced by New-PSUApiResponse, with JSON except for status 204.
