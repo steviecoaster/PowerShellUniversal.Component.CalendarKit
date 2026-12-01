@@ -1,0 +1,257 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Scheduler } from 'calendarkit-pro';
+import { enUS, fr } from 'date-fns/locale';
+import { withComponentFeatures } from 'universal-dashboard';
+
+const pad = (value) => String(value).padStart(2, '0');
+const emptyEvents = [];
+let eventSequence = 0;
+const newEventId = () => `ck-${Date.now()}-${++eventSequence}-${Math.random().toString(36).slice(2, 10)}`;
+
+const hostColorMode = (element) => {
+  const theme = (element?.closest('[data-theme]') || document.documentElement)
+    .getAttribute('data-theme')?.toLowerCase();
+  return theme === 'dark' || theme === 'light' ? theme : undefined;
+};
+
+const useHostColorMode = (calendarRef) => {
+  const [mode, setMode] = useState(() => hostColorMode());
+  useEffect(() => {
+    const update = () => setMode(hostColorMode(calendarRef.current));
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true, attributeFilter: ['data-theme'], subtree: true
+    });
+    return () => observer.disconnect();
+  }, [calendarRef]);
+  return mode;
+};
+
+const parseDate = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof value === 'string') {
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (dateOnly) {
+      return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    }
+  }
+  return new Date(value);
+};
+
+const serializeEvent = (event) => {
+  const start = parseDate(event.start);
+  const end = parseDate(event.end);
+  const serializeDate = (date) => {
+    if (!date || Number.isNaN(date.getTime())) return null;
+    return event.allDay
+      ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+      : date.toISOString();
+  };
+  return {
+    ...event,
+    id: event.id == null ? null : String(event.id),
+    title: event.title || '',
+    start: serializeDate(start),
+    end: serializeDate(end),
+    allDay: !!event.allDay,
+    extendedProps: event.extendedProps || {}
+  };
+};
+
+const normalizeEvents = (events) => events.filter(Boolean).map(event => {
+  const start = parseDate(event.start);
+  const end = parseDate(event.end);
+  if (!start || Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) {
+    throw new Error(`Event "${event.title || event.id || '(untitled)'}" has an invalid date.`);
+  }
+  const defaultEnd = new Date(start);
+  if (event.allDay) defaultEnd.setDate(defaultEnd.getDate() + 1);
+  else defaultEnd.setTime(defaultEnd.getTime() + 3600000);
+  const resolvedEnd = end || defaultEnd;
+  if (resolvedEnd <= start) throw new Error(`Event "${event.title || event.id || '(untitled)'}" must end after it starts.`);
+  let recurrence = event.recurrence;
+  if (recurrence) {
+    if (typeof recurrence !== 'object' ||
+        (recurrence.exdates != null && !Array.isArray(recurrence.exdates))) {
+      throw new Error(`Event "${event.title || event.id || '(untitled)'}" has invalid recurrence details.`);
+    }
+    const until = recurrence.until ? parseDate(recurrence.until) : undefined;
+    const exdates = recurrence.exdates && recurrence.exdates.map(parseDate);
+    if ((until && Number.isNaN(until.getTime())) ||
+        (exdates && exdates.some(date => !date || Number.isNaN(date.getTime())))) {
+      throw new Error(`Event "${event.title || event.id || '(untitled)'}" has an invalid recurrence date.`);
+    }
+    recurrence = {
+      ...recurrence,
+      ...(until ? { until } : {}),
+      ...(exdates ? { exdates } : {})
+    };
+  }
+  return {
+    ...event,
+    id: event.id == null || event.id === '' ? newEventId() : String(event.id),
+    start,
+    end: resolvedEnd,
+    draggable: event.editable === false ? false : event.draggable,
+    resizable: event.editable === false ? false : event.resizable,
+    ...(recurrence ? { recurrence } : {})
+  };
+});
+
+const notifyHandler = (handler, payload, setError) => {
+  if (typeof handler !== 'function') return;
+  setError('');
+  Promise.resolve().then(() => handler(payload)).then(result => {
+    if (result && result.error) {
+      throw new Error(result.error.message || String(result.error));
+    }
+  }).catch(error => {
+    console.error('CalendarKit event handler failed:', error);
+    setError(`The event handler failed: ${error.message || String(error)}. The change may not have been saved.`);
+  });
+};
+
+export const CalendarKitCalendar = (props) => {
+  props = props || {};
+  const {
+    id, initialEvents = emptyEvents, defaultView = 'week', readOnly = false, height = 720,
+    theme = 'calm', layout = 'classic', language, locale = 'en-US', weekStartsOn = 0,
+    onEventAdd, onEventUpdate, onEventDelete,
+    activeCalendarId, editableCalendars, calendars, onCalendarToggle, canCreateEvent = true
+  } = props;
+  const [error, setError] = useState('');
+  const [calendarEvents, setCalendarEvents] = useState([]);
+  const [view, setView] = useState(defaultView);
+  const [date, setDate] = useState(() => new Date());
+  const eventsRef = useRef([]);
+  const calendarRef = useRef(null);
+  const colorMode = useHostColorMode(calendarRef);
+  const dateLocale = useMemo(() => {
+    const base = (language || locale).toLowerCase().startsWith('fr') ? fr : enUS;
+    return { ...base, options: { ...base.options, weekStartsOn } };
+  }, [language, locale, weekStartsOn]);
+
+  useEffect(() => {
+    try {
+      const nextEvents = normalizeEvents(initialEvents);
+      eventsRef.current = nextEvents;
+      setCalendarEvents(nextEvents);
+      setError('');
+    } catch (failure) {
+      console.error('CalendarKit event input failed:', failure);
+      setError(failure.message);
+    }
+  }, [initialEvents]);
+
+  useEffect(() => {
+    setView(defaultView);
+  }, [defaultView]);
+
+  const updateEvents = (update) => {
+    const next = update(eventsRef.current);
+    eventsRef.current = next;
+    setCalendarEvents(next);
+  };
+
+  useEffect(() => {
+    if (!props.addEvent) return;
+    try {
+      const added = normalizeEvents([props.addEvent])[0];
+      updateEvents(previous => [...previous, added]);
+    } catch (failure) {
+      console.error('CalendarKit add event failed:', failure);
+      setError(failure.message);
+    }
+  }, [props.addEvent]);
+
+  useEffect(() => {
+    if (!Array.isArray(props.setEvents)) return;
+    try {
+      const nextEvents = normalizeEvents(props.setEvents);
+      eventsRef.current = nextEvents;
+      setCalendarEvents(nextEvents);
+    } catch (failure) {
+      console.error('CalendarKit set events failed:', failure);
+      setError(failure.message);
+    }
+  }, [props.setEvents]);
+
+  useEffect(() => {
+    if (typeof props.setState === 'function') {
+      props.setState({
+        events: eventsRef.current,
+        currentView: view,
+        currentDate: date,
+        ...(props.addEvent ? { addEvent: null } : {}),
+        ...(Array.isArray(props.setEvents) ? { setEvents: null } : {})
+      });
+    }
+  }, [calendarEvents, view, date, props.addEvent, props.setEvents]);
+
+  const handleCreate = (event) => {
+    event = { ...event, id: event.id || newEventId(), calendarId: event.calendarId || activeCalendarId };
+    if (event.editable === false || (editableCalendars &&
+        !editableCalendars.some(calendar => calendar.id === event.calendarId))) {
+      setError('You do not have permission to create this event.');
+      return;
+    }
+    const payload = serializeEvent(event);
+    updateEvents(previous => [...previous, event]);
+    notifyHandler(onEventAdd, payload, setError);
+  };
+
+  const handleUpdate = (event) => {
+    const previousEvent = eventsRef.current.find(item => String(item.id) === String(event.id));
+    if (!previousEvent || previousEvent.editable === false) {
+      setError('You do not have permission to update this event.');
+      return;
+    }
+    if (previousEvent.calendarId && event.calendarId !== previousEvent.calendarId) {
+      setError('Moving an event to another calendar is not supported.');
+      return;
+    }
+    updateEvents(previous => previous.map(item =>
+      String(item.id) === String(event.id) ? event : item));
+    notifyHandler(onEventUpdate, serializeEvent(event), setError);
+  };
+
+  const handleDelete = (eventId) => {
+    const event = eventsRef.current.find(item => String(item.id) === String(eventId));
+    if (!event || event.editable === false) {
+      setError('You do not have permission to delete this event.');
+      return;
+    }
+    updateEvents(previous => previous.filter(item => String(item.id) !== String(eventId)));
+    notifyHandler(onEventDelete, serializeEvent(event), setError);
+  };
+
+  return (
+    <div ref={calendarRef} id={id} className="ck-psu-calendar">
+      {error && <p className="ck-psu-calendar-error" role="alert">{error}</p>}
+      <div className="ck-psu-scheduler" style={{ height: `${height}px` }}>
+      <Scheduler
+        events={calendarEvents}
+        view={view}
+        onViewChange={setView}
+        onDateChange={setDate}
+        readOnly={readOnly || !canCreateEvent}
+        theme={theme}
+        mode={colorMode}
+        layout={layout}
+        language={language || (locale.toLowerCase().startsWith('fr') ? 'fr' : 'en')}
+        locale={dateLocale}
+        calendars={calendars}
+        onCalendarToggle={onCalendarToggle}
+        onEventCreate={handleCreate}
+        onEventUpdate={handleUpdate}
+        onEventDelete={handleDelete}
+        onOccurrenceDelete={(_event, series) => handleUpdate(series)}
+      />
+      </div>
+    </div>
+  );
+};
+
+export default withComponentFeatures(CalendarKitCalendar);

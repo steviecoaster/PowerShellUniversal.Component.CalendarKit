@@ -1,0 +1,9 @@
+.ck-psu-calendar {
+  min-width: 0;
+  width: 100%;
+}
+
+.ck-psu-calendar-error {
+  color: #b42318;
+  margin: 0 0 8px;
+}

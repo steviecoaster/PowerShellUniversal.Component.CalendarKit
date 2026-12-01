@@ -1,0 +1,320 @@
+.ud-calendar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.2);
+  box-sizing: border-box;
+}
+
+.ud-calendar-dialog-shell {
+  display: grid;
+  box-sizing: border-box;
+  width: min(100%, 28rem);
+  max-height: 100%;
+}
+
+.ud-calendar-paper,
+.ud-calendar-paper-fallback,
+.ud-calendar-dialog {
+  grid-area: 1 / 1;
+}
+
+.ud-calendar-paper-fallback {
+  background: var(--ck-background, Canvas);
+  color: var(--ck-foreground, CanvasText);
+  border-radius: 1rem;
+}
+
+.ud-calendar-dialog-shell .ud-calendar-paper {
+  background: var(--ck-background, Canvas);
+  border: 1px solid var(--ck-border, #e2e2e6);
+  border-radius: 1rem;
+  box-shadow: 0 24px 56px -20px rgb(0 0 0 / 40%), 0 2px 8px -2px rgb(0 0 0 / 12%);
+}
+
+.ud-calendar-dialog {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1.5rem;
+  color: var(--ck-foreground, CanvasText);
+  font-family: inherit;
+}
+
+/* Keep above-field labels and their outlines consistent across PSU themes. */
+.ud-managed-calendar .MuiInputLabel-outlined {
+  position: static;
+  transform: none;
+  margin-bottom: 0.25rem;
+  max-width: 100%;
+}
+
+.ud-managed-calendar .MuiOutlinedInput-notchedOutline legend {
+  max-width: 0;
+}
+
+.ud-calendar-dialog > .MuiTypography-root,
+.ud-calendar-dialog > h2 {
+  margin: 0 0 1rem;
+  color: var(--ck-foreground, CanvasText);
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ud-calendar-dialog .MuiInputLabel-root,
+.ud-calendar-dialog .MuiFormLabel-root,
+.ud-calendar-dialog .MuiTypography-body2 {
+  color: var(--ck-muted-foreground, #52525b);
+  font-family: inherit;
+}
+
+.ud-calendar-dialog .MuiOutlinedInput-root {
+  color: var(--ck-foreground, CanvasText);
+  background: var(--ck-muted, #f2f2f4);
+  border-radius: 0.5rem;
+  font-family: inherit;
+}
+
+.ud-calendar-dialog .MuiOutlinedInput-notchedOutline {
+  border-color: transparent;
+}
+
+.ud-calendar-dialog .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: var(--ck-border, #e2e2e6);
+}
+
+.ud-calendar-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--ck-ring, #3b5bdb);
+}
+
+.ud-calendar-dialog .MuiSelect-icon {
+  color: var(--ck-muted-foreground, #52525b);
+}
+
+.ud-calendar-dialog .MuiButton-root {
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  color: var(--ck-foreground, CanvasText);
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: none;
+  box-shadow: none;
+}
+
+.ud-calendar-dialog .MuiButton-text:hover {
+  background: var(--ck-muted, #f2f2f4);
+}
+
+.ud-calendar-dialog .MuiButton-contained {
+  background: var(--ck-primary, #1f1f24);
+  color: var(--ck-primary-foreground, #fff);
+}
+
+.ud-calendar-dialog .MuiButton-contained:hover {
+  background: var(--ck-primary, #1f1f24);
+  opacity: 0.9;
+  box-shadow: none;
+}
+
+.ud-calendar-dialog .MuiButton-root:focus-visible,
+.ud-calendar-dialog .MuiTab-root:focus-visible,
+.ud-calendar-dialog .MuiCheckbox-root:focus-visible {
+  outline: 2px solid var(--ck-ring, #3b5bdb);
+  outline-offset: 2px;
+}
+
+.ud-calendar-dialog .MuiTabs-flexContainer {
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--ck-muted, #f2f2f4);
+  border-radius: 0.75rem;
+}
+
+.ud-calendar-dialog .MuiPaper-root:has(> .MuiTabs-root) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.ud-calendar-dialog .MuiTab-root {
+  min-height: 2.25rem;
+  border-radius: 0.5rem;
+  color: var(--ck-muted-foreground, #52525b);
+  font-family: inherit;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.ud-calendar-dialog .MuiTab-root.Mui-selected {
+  background: var(--ck-background, Canvas);
+  color: var(--ck-foreground, CanvasText);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.ud-calendar-dialog .MuiTabs-indicator {
+  display: none;
+}
+
+.ud-calendar-dialog .MuiCheckbox-root.Mui-checked {
+  color: var(--ck-primary, #1f1f24);
+}
+
+.ud-calendar-dialog .MuiDivider-root {
+  border-color: var(--ck-border, #e2e2e6);
+}
+
+.ud-calendar-dialog form > label:not(.ud-calendar-checkbox) {
+  display: block;
+  margin: 0.8rem 0 0.3rem;
+}
+
+.ud-calendar-dialog form > input:not([type="checkbox"]):not([type="color"]),
+.ud-calendar-dialog form > select,
+.ud-calendar-dialog form > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.ud-calendar-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ud-calendar-dialog .ud-calendar-color-picker input[type="color"] {
+  box-sizing: border-box;
+  width: 3.5rem;
+  height: 2.5rem;
+  padding: 0.2rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ud-calendar-color-picker output {
+  font-variant-numeric: tabular-nums;
+}
+
+.ud-calendar-toolbar,
+.ud-calendar-visibility,
+.ud-calendar-visibility-item,
+.ud-calendar-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ud-calendar-toolbar-actions {
+  justify-content: flex-end;
+}
+
+.ud-calendar-toolbar {
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.ud-managed-calendar {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ud-calendar-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 0.15rem;
+}
+
+.ud-calendar-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.ud-calendar-error {
+  color: #b00020;
+}
+
+.ud-calendar-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.ud-calendar-settings-shell {
+  width: min(100%, 40rem);
+}
+
+.ud-calendar-settings-shell .ud-calendar-dialog,
+.ud-calendar-settings-picker-shell .ud-calendar-dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ud-calendar-settings-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem 0.25rem 0.25rem;
+}
+
+.ud-calendar-settings-actions {
+  flex-shrink: 0;
+  margin-top: 0.75rem;
+}
+
+.ud-calendar-settings-selector {
+  display: grid;
+  gap: 1rem;
+  padding-top: 0.5rem;
+}
+
+.ud-calendar-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem;
+  gap: 1rem;
+}
+
+.ud-calendar-settings-panel {
+  min-width: 0;
+  min-height: 11rem;
+  padding: 1.5rem 0.25rem 0.5rem;
+}
+
+.ud-calendar-grant-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 540px) {
+  .ud-calendar-settings-shell .ud-calendar-dialog {
+    padding: 1rem;
+  }
+
+  .ud-calendar-details,
+  .ud-calendar-grant-fields {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.75rem;
+  }
+}
