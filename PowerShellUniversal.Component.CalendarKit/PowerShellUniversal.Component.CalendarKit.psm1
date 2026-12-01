@@ -1,3 +1,7 @@
+if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsWindows) {
+    throw 'CalendarKit requires PowerShell 7 or later on Windows. Windows PowerShell, Linux, and macOS are not supported.'
+}
+
 $Script:AssetId = $null
 if ('UniversalDashboard.Services.AssetService' -as [type]) {
     $assets = @(
@@ -27,3 +31,5 @@ foreach ($directory in @($privatePath, $publicPath)) {
         . $file.FullName
     }
 }
+
+Protect-CalendarDatabaseDirectory

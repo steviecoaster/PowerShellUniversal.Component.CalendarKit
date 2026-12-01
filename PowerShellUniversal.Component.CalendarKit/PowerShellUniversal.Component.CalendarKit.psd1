@@ -33,7 +33,7 @@
     Description       = 'Calendar component for PowerShell Universal. Provides a full-featured calendar with day, week, month, and list views, event management, and server-driven refresh.'
 
     # Minimum version of the PowerShell engine required by this module
-    PowerShellVersion = '5.1'
+    PowerShellVersion = '7.0'
 
     # Name of the PowerShell host required by this module
     # PowerShellHostName = ''

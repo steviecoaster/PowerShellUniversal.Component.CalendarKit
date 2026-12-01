@@ -34,6 +34,7 @@ After building, run:
 ```powershell
 npm test
 .\Tests\Test-CommentHelp.ps1
+.\Tests\Test-DatabaseSecurity.ps1
 .\Tests\Test-FunctionStyle.ps1
 .\Tests\Test-ModuleImport.ps1
 .\Tests\Test-ModuleConfiguration.ps1

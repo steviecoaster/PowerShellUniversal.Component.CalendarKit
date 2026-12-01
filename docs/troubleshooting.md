@@ -13,4 +13,5 @@
 | A signed-in user gets 403 | Check their PSU identity, roles, and the calendar's grants. App access alone does not grant calendar access. |
 | Events disappear after reload | With `New-UDCalendarKit`, implement persistence. With the managed component, inspect the save request and PSU logs. |
 | SQLite errors | Check `sqlite3` on the service account's PATH, directory permissions, and the database path in each process. |
+| Module import fails | Use PowerShell 7 or later on Windows. Check that the database directory is named `CalendarKit`, is dedicated to that database, has a trusted owner, and that the importing identity can change its ACLs. |
 | Another user's changes are missing | Reload the app. There is no cross-browser live synchronization. |

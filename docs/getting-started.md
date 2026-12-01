@@ -47,7 +47,8 @@ Keep the bundled JavaScript with the module. Copying only the PowerShell files
 will not give PSU anything to render in the browser.
 
 Node.js is needed to build the bundle, not to run the installed component.
-The PowerShell module declares PowerShell 5.1 as its minimum version.
+The module requires PowerShell 7 or later on Windows. Windows PowerShell 5.1,
+Linux, and macOS are not supported.
 
 ## 2. Make SQLite available to PSU
 
@@ -56,15 +57,25 @@ or later. Install it on the PSU server and put it on the **PSU service account's
 PATH**. Having it available only in your own interactive terminal is not enough.
 Restart the service after changing its environment.
 
-By default, the database is created on first use at:
+By default, the database is created on first use at
+`C:\ProgramData\CalendarKit\CalendarKit.db`. Importing the module creates and
+secures the containing directory, but does not create the database. The importer
+must have permission to change directory and file ACLs.
 
-- Windows: `C:\ProgramData\CalendarKit\CalendarKit.db`
-- Other platforms: `$HOME/CalendarKit/CalendarKit.db`
+On import, CalendarKit discovers the Windows service named `PowerShellUniversal`
+and grants its account, SYSTEM, and local Administrators full access. If that
+service is absent, it uses the importing account instead. Other ACL entries are
+removed from the directory and its existing database and SQLite sidecar files.
+The directory must be dedicated to this database, named `CalendarKit`, and
+contain no other files or links; its parent must already exist. Untrusted owners
+or links in the path cause import to fail. Check backup access and ensure all PSU processes that
+access the database use an allowed identity. Local administrators and other
+processes running as SYSTEM can still access the database.
 
-The service account needs permission to create and write that file and its
-directory. To use another location, set the `UDCALENDAR_DATABASE_PATH` environment
-variable in every PSU process that accesses CalendarKit data, including the API
-and any app or script using the data commands. They must point to the same file.
+To use another location, set `UDCALENDAR_DATABASE_PATH` in every PSU process to
+the same absolute file path in a dedicated `CalendarKit` directory. The `-Path` overrides on
+individual data commands are not secured by module import; administrators must
+manage their permissions separately.
 
 ## 3. Check that PSU has loaded the endpoints
 
