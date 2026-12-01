@@ -25,6 +25,9 @@ Destination calendar ID. Defaults to default; the calendar must exist.
 .PARAMETER ExpectedAccessJson
 Internal concurrency guard containing the previously read calendar _accessJson.
 An access mismatch throws UnauthorizedAccessException; it is not authorization.
+.PARAMETER ExpectedVersion
+Internal event concurrency guard. When supplied with Update, the write succeeds
+only if the stored version still matches; otherwise it raises a conflict.
 .EXAMPLE
 $eventParameters = @{
     Mode = 'Create'
@@ -58,8 +61,15 @@ System.Management.Automation.PSCustomObject
         [string]$CalendarId = 'default',
 
         [Parameter()]
-        [string]$ExpectedAccessJson
+        [string]$ExpectedAccessJson,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$ExpectedVersion
     )
+    if ($PSBoundParameters.ContainsKey('ExpectedVersion') -and $Mode -ne 'Update') {
+        throw [System.ArgumentException]::new('ExpectedVersion requires Update mode.')
+    }
     if ($EventData -is [string] -or $EventData -is [array] -or $EventData -isnot [System.Collections.IDictionary] -and $EventData -isnot [pscustomobject]) {
         throw [System.ArgumentException]::new('EventData must be an object.')
     }
@@ -136,15 +146,23 @@ System.Management.Automation.PSCustomObject
         ''
     }
     $allowed = "EXISTS(SELECT 1 FROM calendars WHERE id=$calendarSql$guard)"
+    $versionGuard = if ($PSBoundParameters.ContainsKey('ExpectedVersion')) {
+        $literalParameters.Value = $ExpectedVersion
+        " AND EXISTS(SELECT 1 FROM calendar_event_versions WHERE event_id=$id AND version=$(ConvertTo-CalendarSqlLiteral @literalParameters))"
+    } else {
+        ''
+    }
+    $literalParameters.Value = [guid]::NewGuid().ToString('N')
+    $newVersion = ConvertTo-CalendarSqlLiteral @literalParameters
     $insert = "INSERT INTO calendar_events (id,title,start,end,allDay,extendedProps) SELECT $id,$title,$startSql,$endSql,$allDay,$props WHERE $allowed"
     $update = "title=$title,start=$startSql,end=$endSql,allDay=$allDay,extendedProps=$props"
     $scope = "COALESCE((SELECT calendar_id FROM calendar_event_membership WHERE event_id=calendar_events.id),'default')=$calendarSql"
     $query = switch ($Mode) {
         'Create' { "$insert ON CONFLICT(id) DO NOTHING" }
-        'Update' { "UPDATE calendar_events SET $update WHERE id=$id AND $scope AND $allowed" }
+        'Update' { "UPDATE calendar_events SET $update WHERE id=$id AND $scope AND $allowed$versionGuard" }
         'Upsert' { "$insert ON CONFLICT(id) DO UPDATE SET $update WHERE $scope" }
     }
-    $query = "BEGIN IMMEDIATE; CREATE TEMP TABLE result(changed INTEGER,allowed INTEGER); $query; INSERT INTO result VALUES(changes(),$allowed); INSERT OR IGNORE INTO calendar_event_membership(event_id,calendar_id) SELECT $id,$calendarSql WHERE (SELECT changed FROM result)=1; INSERT INTO calendar_event_details(event_id,details_json) SELECT $id,$detailsSql WHERE (SELECT changed FROM result)=1 ON CONFLICT(event_id) DO UPDATE SET details_json=excluded.details_json; SELECT changed,allowed FROM result; COMMIT;"
+    $query = "BEGIN IMMEDIATE; CREATE TEMP TABLE result(changed INTEGER,allowed INTEGER,existing INTEGER); $query; INSERT INTO result VALUES(changes(),$allowed,EXISTS(SELECT 1 FROM calendar_events WHERE id=$id AND $scope)); INSERT OR IGNORE INTO calendar_event_membership(event_id,calendar_id) SELECT $id,$calendarSql WHERE (SELECT changed FROM result)=1; INSERT INTO calendar_event_details(event_id,details_json) SELECT $id,$detailsSql WHERE (SELECT changed FROM result)=1 ON CONFLICT(event_id) DO UPDATE SET details_json=excluded.details_json; INSERT INTO calendar_event_versions(event_id,version) SELECT $id,$newVersion WHERE (SELECT changed FROM result)=1 ON CONFLICT(event_id) DO UPDATE SET version=excluded.version; SELECT changed,allowed,existing FROM result; COMMIT;"
     $sqliteParameters = @{ Path = $Path; Query = $query }
     $result = @(Invoke-CalendarSqlite @sqliteParameters)
     if ($result.Count -eq 1 -and $result[0].allowed -ne 1) {
@@ -156,6 +174,9 @@ System.Management.Automation.PSCustomObject
     if ($result.Count -ne 1 -or $result[0].changed -ne 1) {
         if ($Mode -eq 'Create') {
             throw [System.InvalidOperationException]::new("Event '$($event.id)' already exists.")
+        }
+        if ($PSBoundParameters.ContainsKey('ExpectedVersion') -and $result.Count -eq 1 -and $result[0].existing -eq 1) {
+            throw [System.InvalidOperationException]::new('Event changed. Reload and retry.')
         }
         throw [System.Collections.Generic.KeyNotFoundException]::new("Event '$($event.id)' not found.")
     }

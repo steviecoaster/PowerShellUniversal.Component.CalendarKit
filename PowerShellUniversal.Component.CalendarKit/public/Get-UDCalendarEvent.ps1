@@ -22,7 +22,8 @@ Get-UDCalendarEvent @eventParameters
 # Lists events in the default calendar.
 .OUTPUTS
 System.Management.Automation.PSCustomObject
-    Event objects with core fields, extendedProps, and stored CalendarKit details.
+    Event objects with core fields, extendedProps, stored CalendarKit details,
+    and an opaque version for conditional event updates.
 #>
     [CmdletBinding()]
     param(
@@ -55,7 +56,7 @@ System.Management.Automation.PSCustomObject
     } else {
         '1'
     }
-    $query = "SELECT 0 AS sentinel,e.id,e.title,e.start,e.end,e.allDay,e.extendedProps,d.details_json FROM calendar_events e LEFT JOIN calendar_event_membership m ON m.event_id=e.id LEFT JOIN calendar_event_details d ON d.event_id=e.id WHERE COALESCE(m.calendar_id,'default')=$calendarSql AND $guard$where UNION ALL SELECT 1,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT ($guard) ORDER BY start,id;"
+    $query = "SELECT 0 AS sentinel,e.id,e.title,e.start,e.end,e.allDay,e.extendedProps,d.details_json,v.version FROM calendar_events e LEFT JOIN calendar_event_membership m ON m.event_id=e.id LEFT JOIN calendar_event_details d ON d.event_id=e.id JOIN calendar_event_versions v ON v.event_id=e.id WHERE COALESCE(m.calendar_id,'default')=$calendarSql AND $guard$where UNION ALL SELECT 1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE NOT ($guard) ORDER BY start,id;"
     $sqliteParameters = @{ Path = $Path; Query = $query }
     $rows = @(Invoke-CalendarSqlite @sqliteParameters)
     foreach ($row in $rows) {
@@ -75,6 +76,7 @@ System.Management.Automation.PSCustomObject
             end = $row.end
             allDay = [bool]$row.allDay
             extendedProps = $extended
+            version = $row.version
         }
         if ($row.details_json) {
             $jsonParameters = @{ Json = $row.details_json }

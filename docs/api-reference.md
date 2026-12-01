@@ -12,7 +12,7 @@ you do not put a token in the app script.
 | POST | `/calendarkit/calendars` | Create a calendar. |
 | GET, PUT, DELETE | `/calendarkit/calendars/:calendarId` | Read, replace, or delete calendar metadata. |
 | GET, POST | `/calendarkit/calendars/:calendarId/events` | List or create events. |
-| GET, PUT, DELETE | `/calendarkit/calendars/:calendarId/events/:id` | Read, replace, or delete an event. |
+| GET, PUT, PATCH, DELETE | `/calendarkit/calendars/:calendarId/events/:id` | Read, replace, partially update, or delete an event. |
 
 The shorter `/calendarkit/events` and `/calendarkit/events/:id` routes operate on
 the Default calendar with the same event methods and permissions.
@@ -87,7 +87,7 @@ The calendar collection is an object containing `calendars` and `canCreate`.
 The event collection is a JSON array, including `[]` when empty. Only managers
 receive the calendar's grant fields in calendar GET responses.
 
-### Create, read, replace, and delete an event
+### Create, patch, and delete an event
 
 ```powershell
 $body = @{
@@ -100,16 +100,28 @@ $body = @{
     extendedProps = @{ source = 'automation' }
 } | ConvertTo-Json -Depth 20
 
-$created = Invoke-RestMethod @request -Uri $eventsUri -Method Post `
-    -ContentType 'application/json; charset=utf-8' -Body $body
+$createRequest = @{
+    Uri = $eventsUri
+    Method = 'Post'
+    ContentType = 'application/json; charset=utf-8'
+    Body = $body
+}
+$created = Invoke-RestMethod @request @createRequest
 $eventUri = "$eventsUri/$([uri]::EscapeDataString($created.id))"
 
-# Read the complete current event before replacing it to retain its details.
+# Read the current event and send its version with only the fields to change.
 $event = Invoke-RestMethod @request -Uri $eventUri
-$event.title = 'API integration example - updated'
-$updated = Invoke-RestMethod @request -Uri $eventUri -Method Put `
-    -ContentType 'application/json; charset=utf-8' `
-    -Body ($event | ConvertTo-Json -Depth 20)
+$patchBody = @{
+    version = $event.version
+    title = 'API integration example - updated'
+} | ConvertTo-Json -Depth 20
+$patchRequest = @{
+    Uri = $eventUri
+    Method = 'Patch'
+    ContentType = 'application/json; charset=utf-8'
+    Body = $patchBody
+}
+$updated = Invoke-RestMethod @request @patchRequest
 
 # Read it back independently to verify persistence.
 $saved = Invoke-RestMethod @request -Uri $eventUri
@@ -142,15 +154,24 @@ $calendarBody = @{
     ManageRoles = @()
 } | ConvertTo-Json -Depth 20
 
-$newCalendar = Invoke-RestMethod @request -Uri "$baseUri/calendarkit/calendars" `
-    -Method Post -ContentType 'application/json; charset=utf-8' -Body $calendarBody
+$createCalendarRequest = @{
+    Uri = "$baseUri/calendarkit/calendars"
+    Method = 'Post'
+    ContentType = 'application/json; charset=utf-8'
+    Body = $calendarBody
+}
+$newCalendar = Invoke-RestMethod @request @createCalendarRequest
 $newCalendarUri = "$baseUri/calendarkit/calendars/$([uri]::EscapeDataString($newCalendar.id))"
 $calendar = Invoke-RestMethod @request -Uri $newCalendarUri
 $calendar.name = 'API integration sandbox - renamed'
 # Modify ViewUsers/EditRoles/etc. here if changing grants. PUT sends all grants.
-$renamed = Invoke-RestMethod @request -Uri $newCalendarUri -Method Put `
-    -ContentType 'application/json; charset=utf-8' `
-    -Body ($calendar | ConvertTo-Json -Depth 20)
+$replaceCalendarRequest = @{
+    Uri = $newCalendarUri
+    Method = 'Put'
+    ContentType = 'application/json; charset=utf-8'
+    Body = ($calendar | ConvertTo-Json -Depth 20)
+}
+$renamed = Invoke-RestMethod @request @replaceCalendarRequest
 $renamed
 
 # Only empty, non-Default calendars can be deleted.
@@ -279,12 +300,31 @@ interpretation matters. All-day events use date-only strings and an
 
 Event PUT also replaces the entire event, including description, recurrence,
 guests, reminders, attachments, and extended properties; omitted details are
-removed. Read-modify-write retains fields but is not an atomic merge: coordinate
-concurrent writers to avoid overwriting someone else's changes. There is no
-PATCH endpoint or ETag/If-Match concurrency contract. Event IDs are globally
+removed. PUT remains unconditional: coordinate concurrent writers to avoid
+overwriting someone else's changes.
+
+Event GET and write responses include an opaque `version` string. PATCH requires
+that exact version in its JSON object and returns 409 if the event has changed.
+Read the latest event, review the conflicting changes, and retry with its new
+version. PUT and other server-side event saves also change the version; existing
+events receive one during database initialization. DELETE is unconditional.
+
+PATCH uses JSON Merge Patch semantics for supported event fields: omitted fields
+remain unchanged, `null` removes an optional field, nested objects merge recursively,
+and arrays replace the entire array. Removing required `title` or `start` fails
+validation. Removing `end` clears it; removing `allDay` resets it to false, and
+removing `extendedProps` resets it to an empty object. Only an object is accepted
+at the root; `version` is required and `id` and unknown fields are rejected.
+The same Edit permission is required for PUT and PATCH. The version is in the
+body, not an ETag or `If-Match` header. The managed calendar uses PATCH and
+reloads the stored event after a conflict.
+
+Event IDs are globally
 unique across calendars; duplicate POST IDs return 409. Do not blindly retry
 POST after a network timeout: check whether the resource was created first.
 An event PUT cannot move an event to a different calendar.
+All writers must use the upgraded module for version checks to detect their
+changes; older module versions and direct SQLite writes do not maintain versions.
 
 Guest and reminder fields are stored data only; the module does not send
 invitations or notifications. Writes do not push updates into other open
@@ -306,7 +346,7 @@ before the handler runs and return a different body.
 | 403 | The token identity/roles lack the required calendar grant or global calendar-creation role. Check the same token's calendar listing. |
 | 400 | Validate JSON types, required title/start or name/color, date values, and matching route/body IDs. |
 | 404 | Verify the calendar/event ID and route. |
-| 409 | Duplicate ID, changed permissions during a write, or attempting to delete Default/a nonempty calendar. |
+| 409 | Duplicate ID, stale event version on PATCH, or attempting to delete a nonempty calendar. |
 | 500 | Consult PSU logs; do not treat it as an empty collection or successful write. |
 
 `Invoke-RestMethod` throws on HTTP errors; use `try`/`catch` in automation to log

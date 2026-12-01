@@ -9,17 +9,21 @@ authentication, and never take Identity or Roles from client request data.
 PSU app tokens can authenticate API clients using a Bearer authorization header.
 Requires view permission for GET and edit permission for writes. Reads collections
 or individual events, creates events with POST, replaces events with PUT, and
-deletes events with DELETE. Returns PSU responses with status 200, 201, or 204
+applies JSON Merge Patch with PATCH, and deletes events with DELETE. PATCH requires
+the current event version in its body and returns 409 if that version is stale.
+Returns PSU responses with status 200, 201, or 204
 on success and 400, 403, 404, 409, or 500 on failure. Unexpected errors are logged.
 Requires the PSU API runtime and sqlite3.
 .PARAMETER Method
-HTTP method: GET, POST, PUT, or DELETE.
+HTTP method: GET, POST, PUT, PATCH, or DELETE.
 .PARAMETER Body
 JSON event object for POST or PUT. Requires title and start; supports id, end,
 allDay, extendedProps, and CalendarKit event details. All-day end dates are exclusive.
-PUT replaces the event.
+PUT replaces the event. PATCH accepts a JSON Merge Patch object with the current
+version. Omitted fields are unchanged; null removes optional fields, nested
+objects merge recursively, and arrays replace the previous array.
 .PARAMETER Id
-Event route ID. Required for PUT and DELETE; optional for GET; omitted for POST.
+Event route ID. Required for PUT, PATCH, and DELETE; optional for GET; omitted for POST.
 A body ID, when supplied for PUT, must match the route ID.
 .PARAMETER CalendarId
 Calendar route ID. Defaults to default.
@@ -47,7 +51,7 @@ System.Object
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [ValidateSet('GET', 'POST', 'PUT', 'DELETE')]
+        [ValidateSet('GET', 'POST', 'PUT', 'PATCH', 'DELETE')]
         [string]$Method,
 
         [Parameter()]
@@ -102,7 +106,7 @@ System.Object
                     $result = @(Get-UDCalendarEvent @eventParameters)
                 }
             }
-            { $_ -in 'POST', 'PUT' } {
+            { $_ -in 'POST', 'PUT', 'PATCH' } {
                 if ([string]::IsNullOrWhiteSpace($Body)) {
                     throw [System.ArgumentException]::new('A JSON event object is required.')
                 }
@@ -120,7 +124,7 @@ System.Object
                     $eventParameters.Mode = 'Create'
                     $result = Save-UDCalendarEvent @eventParameters
                     $status = 201
-                } else {
+                } elseif ($Method -eq 'PUT') {
                     if (-not $Id) {
                         throw [System.ArgumentException]::new('PUT requires an event ID in the URL.')
                     }
@@ -131,6 +135,45 @@ System.Object
                     $event | Add-Member @memberParameters
                     $eventParameters.EventData = $event
                     $eventParameters.Mode = 'Update'
+                    $result = Save-UDCalendarEvent @eventParameters
+                } else {
+                    if (-not $Id) {
+                        throw [System.ArgumentException]::new('PATCH requires an event ID in the URL.')
+                    }
+                    $version = $event.version
+                    if ($version -isnot [string] -or $version -notmatch '^[a-f0-9]{32}$') {
+                        throw [System.ArgumentException]::new('PATCH requires the current event version.')
+                    }
+                    $permitted = @('version', 'title', 'start', 'end', 'allDay', 'extendedProps',
+                        'description', 'location', 'color', 'resourceId', 'type', 'icon', 'draggable',
+                        'resizable', 'attachments', 'guests', 'reminders', 'place', 'recurrence')
+                    foreach ($property in $event.PSObject.Properties) {
+                        if ($property.Name -cnotin $permitted) {
+                            throw [System.ArgumentException]::new("Unsupported PATCH field: $($property.Name).")
+                        }
+                    }
+                    $eventParameters.Id = $Id
+                    $existing = @(Get-UDCalendarEvent @eventParameters)
+                    if ($existing.Count -ne 1) {
+                        throw [System.Collections.Generic.KeyNotFoundException]::new('Event not found.')
+                    }
+                    if ($existing[0].version -cne $version) {
+                        throw [System.InvalidOperationException]::new('Event changed. Reload and retry.')
+                    }
+                    $event.PSObject.Properties.Remove('version')
+                    $serializeParameters = @{ InputObject = $existing[0]; Depth = 20; Compress = $true; ErrorAction = 'Stop' }
+                    $literalParameters = @{ Value = (ConvertTo-Json @serializeParameters) }
+                    $originalSql = ConvertTo-CalendarSqlLiteral @literalParameters
+                    $serializeParameters.InputObject = $event
+                    $literalParameters.Value = ConvertTo-Json @serializeParameters
+                    $patchSql = ConvertTo-CalendarSqlLiteral @literalParameters
+                    $sqliteParameters = @{ Path = $Path; Query = "SELECT json_patch($originalSql,$patchSql) AS merged;" }
+                    $merged = @(Invoke-CalendarSqlite @sqliteParameters)
+                    $jsonParameters.Json = $merged[0].merged
+                    $eventParameters.Remove('Id')
+                    $eventParameters.EventData = ConvertFrom-CalendarJson @jsonParameters
+                    $eventParameters.Mode = 'Update'
+                    $eventParameters.ExpectedVersion = $version
                     $result = Save-UDCalendarEvent @eventParameters
                 }
             }

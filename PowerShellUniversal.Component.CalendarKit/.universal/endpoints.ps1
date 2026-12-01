@@ -13,7 +13,7 @@ New-PSUEndpoint @eventCollectionParameters
 
 $eventItemParameters = @{
     Url = '/calendarkit/events/:id'
-    Method = @('GET', 'PUT', 'DELETE')
+    Method = @('GET', 'PUT', 'PATCH', 'DELETE')
     Authentication = $true
     Endpoint = {
         $moduleParameters = @{ Name = 'PowerShellUniversal.Component.CalendarKit'; ErrorAction = 'Stop' }
@@ -65,7 +65,7 @@ New-PSUEndpoint @calendarEventsParameters
 
 $calendarEventParameters = @{
     Url = '/calendarkit/calendars/:calendarId/events/:id'
-    Method = @('GET', 'PUT', 'DELETE')
+    Method = @('GET', 'PUT', 'PATCH', 'DELETE')
     Authentication = $true
     Endpoint = {
         $moduleParameters = @{ Name = 'PowerShellUniversal.Component.CalendarKit'; ErrorAction = 'Stop' }

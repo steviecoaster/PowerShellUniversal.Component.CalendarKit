@@ -53,7 +53,8 @@ Linux, and macOS are not supported.
 ## 2. Make SQLite available to PSU
 
 The managed calendar requires the `sqlite3` command-line executable, version 3.24
-or later. Install it on the PSU server and put it on the **PSU service account's
+or later, with SQLite JSON functions enabled for event PATCH requests. Install it
+on the PSU server and put it on the **PSU service account's
 PATH**. Having it available only in your own interactive terminal is not enough.
 Restart the service after changing its environment.
 

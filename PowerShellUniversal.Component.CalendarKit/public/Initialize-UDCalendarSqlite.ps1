@@ -49,7 +49,13 @@ CREATE TABLE IF NOT EXISTS calendar_event_details (
   event_id TEXT PRIMARY KEY,
   details_json TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS calendar_event_versions (
+  event_id TEXT PRIMARY KEY,
+  version TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS calendar_event_membership_calendar ON calendar_event_membership(calendar_id);
+INSERT OR IGNORE INTO calendar_event_versions(event_id,version)
+SELECT id,lower(hex(randomblob(16))) FROM calendar_events;
 INSERT OR IGNORE INTO calendars (id, name, color, access_json)
 VALUES ('default', 'Default', '#1565c0',
  '{"AllAuthenticatedView":true,"AllAuthenticatedEdit":true,"ViewUsers":[],"ViewRoles":[],"EditUsers":[],"EditRoles":[],"ManageUsers":[],"ManageRoles":[]}');

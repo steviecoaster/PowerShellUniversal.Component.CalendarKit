@@ -23,7 +23,10 @@ an existing event between calendars is not supported.
 
 The managed component saves changes through the API and reloads its data after
 its own writes. It does **not** push external changes to every open browser.
-Reload the app to see changes made by another client.
+Reload the app to see changes made by another client. Event edits use a versioned
+partial update: if another client changed the event, the edit is rejected, the
+calendar reloads, and an error is displayed. Review the refreshed event before
+retrying. Event deletion and calendar settings updates are not version-guarded.
 
 ## Calendar settings
 

@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withComponentFeatures } from 'universal-dashboard';
-import { CalendarKitCalendar } from './calendar-kit';
+import { CalendarKitCalendar, serializeEvent } from './calendar-kit';
 import { Dialog, DialogButton, getComponent } from './psu-dialog';
 
 const Select = getComponent('mu-select');
@@ -16,6 +16,40 @@ const grantFields = [
   ['EditUsers', 'Edit users'], ['EditRoles', 'Edit roles'],
   ['ManageUsers', 'Manage users'], ['ManageRoles', 'Manage roles']
 ];
+
+const eventFields = [
+  'title', 'start', 'end', 'allDay', 'extendedProps', 'description', 'location',
+  'color', 'resourceId', 'type', 'icon', 'draggable', 'resizable', 'attachments',
+  'guests', 'reminders', 'place', 'recurrence'
+];
+
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const mergeDiff = (previous, next) => {
+  const patch = Object.create(null);
+  for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+    if (!Object.prototype.hasOwnProperty.call(next, key)) {
+      patch[key] = null;
+    } else if (isObject(previous[key]) && isObject(next[key])) {
+      const nested = mergeDiff(previous[key], next[key]);
+      if (Object.keys(nested).length) patch[key] = nested;
+    } else if (JSON.stringify(previous[key]) !== JSON.stringify(next[key])) {
+      patch[key] = next[key];
+    }
+  }
+  return patch;
+};
+
+const eventPatch = (previous, event) => {
+  const normalized = value => {
+    const serialized = JSON.parse(JSON.stringify(serializeEvent(value)));
+    return Object.fromEntries(eventFields.filter(field => field in serialized)
+      .map(field => [field, serialized[field]]));
+  };
+  if (!event.version || event.version !== previous.version) {
+    throw new Error('Event changed. Reload and retry.');
+  }
+  return { ...mergeDiff(normalized(previous), normalized(event)), version: event.version };
+};
 
 const blankCalendar = () => ({
   name: '', color: '#1565c0', AllAuthenticatedView: false, AllAuthenticatedEdit: false,
@@ -143,8 +177,14 @@ export const ManagedCalendar = (props) => {
       const { calendarId, ...body } = event;
       const suffix = method === 'POST' ? '' : `/${encodeURIComponent(event.id)}`;
       try {
+        let payload = body;
+        if (method === 'PATCH') {
+          const previous = events.find(item => item.id === event.id && item.calendarId === calendarId);
+          if (!previous) throw new Error('Event changed. Reload and retry.');
+          payload = eventPatch(previous, event);
+        }
         await request(`/calendars/${encodeURIComponent(calendarId)}/events${suffix}`, {
-          method, ...(method === 'DELETE' ? {} : { body: JSON.stringify(body) })
+          method, ...(method === 'DELETE' ? {} : { body: JSON.stringify(payload) })
         });
       } catch (failure) {
         await refresh();
@@ -210,7 +250,7 @@ export const ManagedCalendar = (props) => {
             : [...new Set([...previous, calendarId])])}
           readOnly={readOnly} height={height} theme={theme} layout={layout} language={language}
           onEventAdd={event => eventChange('POST', event)}
-          onEventUpdate={event => eventChange('PUT', event)}
+          onEventUpdate={event => eventChange('PATCH', event)}
           onEventDelete={event => eventChange('DELETE', event)} />}
       {!readOnly && settings && (
         <Dialog id={`${id}-settings`} title={form ? (form.id ? 'Manage calendar' : 'New calendar') : 'Calendar settings'}

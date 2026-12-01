@@ -34,11 +34,11 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
         }
         $expected = @{
             '/calendarkit/events' = 'GET,POST'
-            '/calendarkit/events/:id' = 'GET,PUT,DELETE'
+            '/calendarkit/events/:id' = 'GET,PUT,PATCH,DELETE'
             '/calendarkit/calendars' = 'GET,POST'
             '/calendarkit/calendars/:calendarId' = 'GET,PUT,DELETE'
             '/calendarkit/calendars/:calendarId/events' = 'GET,POST'
-            '/calendarkit/calendars/:calendarId/events/:id' = 'GET,PUT,DELETE'
+            '/calendarkit/calendars/:calendarId/events/:id' = 'GET,PUT,PATCH,DELETE'
         }
         if ($script:endpoints.Count -ne $expected.Count) {
             throw 'Unexpected endpoint count.'

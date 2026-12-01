@@ -67,7 +67,7 @@ const parseDate = (value) => {
   return new Date(value);
 };
 
-const serializeEvent = (event) => {
+export const serializeEvent = (event) => {
   const start = parseDate(event.start);
   const end = parseDate(event.end);
   const serializeDate = (date) => {
@@ -262,9 +262,12 @@ export const CalendarKitCalendar = (props) => {
           component="span" text="" sx={appThemeStyles} />
       </Suspense>}
       <div className="ck-psu-scheduler" style={{ height: `${height}px` }}>
+      {/* The scheduler caches selected events; refresh it when server versions change. */}
       <Scheduler
+        key={JSON.stringify(calendarEvents.filter(event => event.version).map(event => [event.id, event.version]))}
         events={calendarEvents}
         view={view}
+        date={date}
         onViewChange={setView}
         onDateChange={setDate}
         readOnly={readOnly || !canCreateEvent}

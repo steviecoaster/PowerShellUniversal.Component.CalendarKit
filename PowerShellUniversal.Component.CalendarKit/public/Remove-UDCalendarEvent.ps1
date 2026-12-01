@@ -50,7 +50,7 @@ None.
     } else {
         '1'
     }
-    $query = "BEGIN IMMEDIATE; CREATE TEMP TABLE result(changed INTEGER,allowed INTEGER); DELETE FROM calendar_events WHERE id=$idSql AND COALESCE((SELECT calendar_id FROM calendar_event_membership WHERE event_id=calendar_events.id),'default')=$calendarSql AND $guard; INSERT INTO result VALUES(changes(),$guard); DELETE FROM calendar_event_membership WHERE event_id=$idSql AND (SELECT changed FROM result)=1; DELETE FROM calendar_event_details WHERE event_id=$idSql AND (SELECT changed FROM result)=1; SELECT changed,allowed FROM result; COMMIT;"
+    $query = "BEGIN IMMEDIATE; CREATE TEMP TABLE result(changed INTEGER,allowed INTEGER); DELETE FROM calendar_events WHERE id=$idSql AND COALESCE((SELECT calendar_id FROM calendar_event_membership WHERE event_id=calendar_events.id),'default')=$calendarSql AND $guard; INSERT INTO result VALUES(changes(),$guard); DELETE FROM calendar_event_membership WHERE event_id=$idSql AND (SELECT changed FROM result)=1; DELETE FROM calendar_event_details WHERE event_id=$idSql AND (SELECT changed FROM result)=1; DELETE FROM calendar_event_versions WHERE event_id=$idSql AND (SELECT changed FROM result)=1; SELECT changed,allowed FROM result; COMMIT;"
     $sqliteParameters = @{ Path = $Path; Query = $query }
     $result = @(Invoke-CalendarSqlite @sqliteParameters)
     if ($result.Count -eq 1 -and $result[0].allowed -ne 1) {

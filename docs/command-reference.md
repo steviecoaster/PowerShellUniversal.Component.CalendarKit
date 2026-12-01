@@ -318,7 +318,8 @@ Remove-UDCalendar @removeParameters
 
 Returns stored events ordered by start and ID. Accepts `Path`, `CalendarId`
 (defaults to `default`), optional event `Id`, and `ExpectedAccessJson`.
-No match produces no output.
+No match produces no output. Each event includes an opaque version for
+conditional PATCH requests.
 
 ```powershell
 $readParameters = @{ CalendarId = 'default' }
@@ -336,6 +337,7 @@ Creates or replaces an event and returns the saved object.
 | `CalendarId` | Existing calendar ID; defaults to `default`. |
 | `Path` | Database path. |
 | `ExpectedAccessJson` | Internal concurrency guard. |
+| `ExpectedVersion` | Optional update guard; rejects writes when the event version has changed. |
 
 Create rejects existing IDs; Update requires an existing event in that calendar.
 Supply the complete event when updating. IDs are unique across all calendars;
@@ -408,13 +410,17 @@ Authorizes and handles event requests. GET requires View; writes require Edit.
 
 | Parameter | Meaning |
 |-----------|---------|
-| `Method` | Required: `GET`, `POST`, `PUT`, or `DELETE`. |
+| `Method` | Required: `GET`, `POST`, `PUT`, `PATCH`, or `DELETE`. |
 | `Identity` | Required authenticated caller identity; blank identities are denied. |
 | `Roles` | Caller roles; defaults to empty. |
-| `Body` | JSON event object for POST/PUT. |
-| `Id` | Event route ID; required for PUT/DELETE, optional for GET, omitted for POST. |
+| `Body` | JSON event object for POST/PUT; JSON Merge Patch with the current version for PATCH. |
+| `Id` | Event route ID; required for PUT/PATCH/DELETE, optional for GET, omitted for POST. |
 | `CalendarId` | Calendar route ID; defaults to `default`. |
 | `Path` | Database path. |
+
+PATCH preserves omitted fields and fails with 409 when the supplied version is
+stale. PUT remains an unconditional replacement. See the [API reference](api-reference.md)
+for merge rules and an example.
 
 Inside a PSU endpoint:
 

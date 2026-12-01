@@ -429,6 +429,73 @@ test('managed calendars load and persist events through the API', async () => {
   }
 });
 
+test('managed edits send versioned partial patches and recover from conflicts', async () => {
+  const originalFetch = global.fetch;
+  const now = new Date();
+  now.setHours(10, 0, 0, 0);
+  let stored = {
+    id: 'existing', title: 'Original', start: now.toISOString(),
+    end: new Date(now.getTime() + 3600000).toISOString(),
+    allDay: false, extendedProps: { nested: { retained: true } },
+    description: 'Keep this description', version: 'a'.repeat(32)
+  };
+  const patches = [];
+  let conflict = false;
+  let reads = 0;
+  global.fetch = async (url, options = {}) => {
+    const path = url.replace('/calendarkit', '');
+    if (path === '/calendars') {
+      return { ok: true, status: 200, json: async () => ({
+        canCreate: false, calendars: [{ id: 'default', name: 'Default', color: '#123456', canEdit: true, canManage: false }]
+      }) };
+    }
+    if (path === '/calendars/default/events' && !options.method) {
+      reads++;
+      return { ok: true, status: 200, json: async () => [stored] };
+    }
+    if (path === '/calendars/default/events/existing' && options.method === 'PATCH') {
+      const patch = JSON.parse(options.body);
+      patches.push(patch);
+      if (conflict) {
+        return { ok: false, status: 409, headers: { get: () => 'application/json' },
+          json: async () => ({ error: 'Event changed. Reload and retry.' }) };
+      }
+      stored = { ...stored, ...patch, version: 'b'.repeat(32) };
+      return { ok: true, status: 200, json: async () => stored };
+    }
+    throw new Error(`Unexpected request: ${options.method || 'GET'} ${path}`);
+  };
+  const editTitle = async (current, next) => {
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`${current},`) }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Event' });
+    fireEvent.change(within(dialog).getByLabelText('Add title'), { target: { value: next } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+  };
+  try {
+    render(React.createElement(ManagedCalendar, { id: 'managed-patch' }));
+    await editTitle('Original', 'Updated');
+    await waitFor(() => assert.equal(patches.length, 1));
+    assert.equal(patches[0].version, 'a'.repeat(32));
+    assert.equal(patches[0].title, 'Updated');
+    assert.equal(patches[0].description, undefined);
+    assert.equal(patches[0].extendedProps, undefined);
+    assert.equal(stored.description, 'Keep this description');
+    await waitFor(() => assert.ok(reads >= 2));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 200)); });
+    await screen.findByRole('button', { name: /Updated,/ });
+    conflict = true;
+    await editTitle('Updated', 'Conflicting');
+    await waitFor(() => assert.equal(patches.length, 2));
+    assert.equal(patches[1].version, 'b'.repeat(32));
+    assert.ok(await screen.findByText('Event changed. Reload and retry.'));
+    assert.ok(await screen.findByRole('button', { name: /Updated,/ }));
+    assert.equal(screen.queryByRole('button', { name: /Conflicting,/ }), null);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('native editor rejects creation in a view-only calendar', async () => {
   const callbacks = [];
   render(React.createElement(CalendarKitCalendar, {

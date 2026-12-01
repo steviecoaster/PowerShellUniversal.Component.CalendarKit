@@ -26,6 +26,9 @@ try {
     Assert-CalendarTest ($LASTEXITCODE -eq 0) 'Could not create legacy database.'
     $legacy = @(Get-UDCalendarEvent -Path $legacyDatabase -CalendarId default)
     Assert-CalendarTest ($legacy.Count -eq 1 -and $legacy[0].id -eq 'legacy') 'Legacy event was not retained in the default calendar.'
+    Assert-CalendarTest ($legacy[0].version -cmatch '^[a-f0-9]{32}$') 'Legacy event did not receive a version.'
+    $legacyAgain = @(Get-UDCalendarEvent -Path $legacyDatabase -CalendarId default)
+    Assert-CalendarTest ($legacyAgain[0].version -ceq $legacy[0].version) 'Legacy version must remain stable across initialization.'
     $empty = Invoke-UDCalendarApi -Method GET -Path $database
     Assert-CalendarTest ($empty.StatusCode -eq 200 -and $empty.Body -eq '[]') 'Empty list must be a JSON array.'
     $anonymous = Invoke-UDCalendarApi -Method GET -Path $database -Identity ''
@@ -43,12 +46,93 @@ try {
     $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
     Assert-CalendarTest ($details.description -eq 'Notes' -and $details.location -eq 'Here' -and $details.guests[0] -eq 'a@example.com') 'Event details did not round-trip.'
     Assert-CalendarTest ($details.recurrence.freq -eq 'WEEKLY' -and $details.recurrence.exdates.Count -eq 1 -and $details.reminders[0].id -eq 'r' -and $details.attachments[0].id -eq 'a') 'Recurrence or other details did not round-trip.'
+    $initialVersion = $details.version
+    Assert-CalendarTest ($initialVersion -cmatch '^[a-f0-9]{32}$') 'Event version missing or invalid.'
+    $patchBody = @{
+        version = $initialVersion
+        title = 'Patched'
+        description = $null
+        guests = @('b@example.com')
+        recurrence = @{ freq = 'MONTHLY' }
+        extendedProps = @{ source = 'patch'; nested = @{ keep = 'yes'; remove = 'old' } }
+    } | ConvertTo-Json -Depth 20 -Compress
+    $patchParameters = @{ Method = 'PATCH'; Path = $database; Id = 'details'; Body = $patchBody }
+    $patched = Invoke-UDCalendarApi @patchParameters
+    Assert-CalendarTest ($patched.StatusCode -eq 200) "PATCH failed: $($patched.Body)"
+    $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
+    Assert-CalendarTest ($details.title -eq 'Patched' -and -not $details.PSObject.Properties['description'] -and $details.location -eq 'Here') 'PATCH must preserve omitted fields and remove null fields.'
+    Assert-CalendarTest ($details.guests.Count -eq 1 -and $details.guests[0] -eq 'b@example.com' -and $details.recurrence.freq -eq 'MONTHLY' -and $details.recurrence.exdates.Count -eq 1) 'PATCH must replace arrays and merge nested objects.'
+    Assert-CalendarTest ($details.version -cne $initialVersion) 'PATCH must change the event version.'
+    $stale = Invoke-UDCalendarApi @patchParameters
+    Assert-CalendarTest ($stale.StatusCode -eq 409) 'A stale PATCH must be rejected.'
+    $nestedPatch = @{ version = $details.version; extendedProps = @{ nested = @{ remove = $null; added = 42 } } } | ConvertTo-Json -Depth 20 -Compress
+    $patchParameters.Body = $nestedPatch
+    $nested = Invoke-UDCalendarApi @patchParameters
+    Assert-CalendarTest ($nested.StatusCode -eq 200) "Nested PATCH failed: $($nested.Body)"
+    $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
+    Assert-CalendarTest ($details.extendedProps.source -eq 'patch' -and $details.extendedProps.nested.keep -eq 'yes' -and $details.extendedProps.nested.added -eq 42 -and -not $details.extendedProps.nested.PSObject.Properties['remove']) 'Nested JSON merge semantics failed.'
+    $beforeInvalid = $details.version
+    foreach ($badBody in @(
+        '{"title":"No version"}',
+        (@{ version = $beforeInvalid; id = 'other' } | ConvertTo-Json -Compress),
+        (@{ version = $beforeInvalid; title = $null } | ConvertTo-Json -Compress)
+    )) {
+        $patchParameters.Body = $badBody
+        $bad = Invoke-UDCalendarApi @patchParameters
+        Assert-CalendarTest ($bad.StatusCode -eq 400) 'Invalid PATCH must return 400.'
+    }
+    $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
+    Assert-CalendarTest ($details.version -ceq $beforeInvalid -and $details.title -eq 'Patched') 'Invalid PATCH must not write.'
+    $saveConflict = $false
+    try {
+        $saveParameters = @{ Path = $database; EventData = $details; Mode = 'Update'; ExpectedVersion = $initialVersion }
+        $null = Save-UDCalendarEvent @saveParameters
+    } catch [System.InvalidOperationException] {
+        $saveConflict = $true
+    }
+    Assert-CalendarTest $saveConflict 'The transaction must reject a stale version even after a prior read.'
+    $jobScript = {
+        param($manifest, $databasePath, $version, $title)
+        $ErrorActionPreference = 'Stop'
+        Import-Module $manifest -Force
+        function New-PSUApiResponse {
+            param($StatusCode, $ContentType, $Body)
+            [pscustomobject]@{ StatusCode = $StatusCode; Body = $Body; ContentType = $ContentType }
+        }
+        $body = @{ version = $version; title = $title } | ConvertTo-Json -Compress
+        $parameters = @{ Method = 'PATCH'; Identity = 'tester'; Path = $databasePath; Id = 'details'; Body = $body }
+        (Invoke-UDCalendarApi @parameters).StatusCode
+    }
+    $jobs = @(
+        Start-Job -ScriptBlock $jobScript -ArgumentList $modulePath, $database, $beforeInvalid, 'Writer one'
+        Start-Job -ScriptBlock $jobScript -ArgumentList $modulePath, $database, $beforeInvalid, 'Writer two'
+    )
+    try {
+        $null = $jobs | Wait-Job
+        if (@($jobs | Where-Object { $_.State -ne 'Completed' }).Count) {
+            throw 'Concurrent PATCH test job failed.'
+        }
+        $statuses = @($jobs | Receive-Job | Sort-Object)
+        Assert-CalendarTest ($statuses.Count -eq 2 -and $statuses[0] -eq 200 -and $statuses[1] -eq 409) 'Concurrent PATCH writers must have exactly one winner.'
+    } finally {
+        $jobs | Remove-Job -Force
+    }
+    $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
+    $beforeInvalid = $details.version
     $detailsUpdated = Invoke-UDCalendarApi -Method PUT -Path $database -Id 'details' -Body '{"title":"Replaced","start":"2026-11-30T12:15:00Z","description":"Updated"}'
     Assert-CalendarTest ($detailsUpdated.StatusCode -eq 200) 'Event details update failed.'
     $details = @(Get-UDCalendarEvent -Path $database -Id 'details')[0]
     Assert-CalendarTest ($details.description -eq 'Updated' -and -not $details.PSObject.Properties['recurrence']) 'Replacing an event must replace its stored details.'
+    Assert-CalendarTest ($details.version -cne $beforeInvalid) 'PUT must change the event version.'
     $detailsDeleted = Invoke-UDCalendarApi -Method DELETE -Path $database -Id 'details'
     Assert-CalendarTest ($detailsDeleted.StatusCode -eq 204) 'Details event delete failed.'
+    $recreated = Invoke-UDCalendarApi -Method POST -Path $database -Body $detailsJson
+    Assert-CalendarTest ($recreated.StatusCode -eq 201) 'Deleted event ID should be reusable.'
+    $patchParameters.Body = @{ version = $details.version; title = 'Stale after recreation' } | ConvertTo-Json -Compress
+    $recreatedConflict = Invoke-UDCalendarApi @patchParameters
+    Assert-CalendarTest ($recreatedConflict.StatusCode -eq 409) 'A deleted event version must not authorize changes after recreation.'
+    $detailsDeleted = Invoke-UDCalendarApi -Method DELETE -Path $database -Id 'details'
+    Assert-CalendarTest ($detailsDeleted.StatusCode -eq 204) 'Recreated details event delete failed.'
     $duplicate = Invoke-UDCalendarApi -Method POST -Path $database -Body $json
     Assert-CalendarTest ($duplicate.StatusCode -eq 409) 'Duplicate create should return 409.'
     $invalid = Invoke-UDCalendarApi -Method POST -Path $database -Body '{"title":"","start":"2026-01-01"}'
@@ -109,6 +193,20 @@ try {
     Assert-CalendarTest ($denied.StatusCode -eq 403) 'Viewer can write private calendar.'
     $createdPrivate = Invoke-UDCalendarApi -Method POST -Identity editor -Roles editors -Path $database -CalendarId private -Body $json
     Assert-CalendarTest ($createdPrivate.StatusCode -eq 201) "Editor could not create event: $($createdPrivate.Body)"
+    $privateVersion = ($createdPrivate.Body | ConvertFrom-Json).version
+    $privatePatch = @{ version = $privateVersion; title = 'Authorized patch' } | ConvertTo-Json -Compress
+    $privateParameters = @{ Method = 'PATCH'; Identity = 'viewer'; Path = $database; CalendarId = 'private'; Id = 'test-id'; Body = $privatePatch }
+    $viewerPatch = Invoke-UDCalendarApi @privateParameters
+    Assert-CalendarTest ($viewerPatch.StatusCode -eq 403) 'Viewer must not patch a private event.'
+    $privateParameters.Identity = 'tester'
+    $privateParameters.CalendarId = 'default'
+    $wrongPatch = Invoke-UDCalendarApi @privateParameters
+    Assert-CalendarTest ($wrongPatch.StatusCode -eq 404) 'Cross-calendar PATCH must not find the event.'
+    $privateParameters.Identity = 'editor'
+    $privateParameters.CalendarId = 'private'
+    $privateParameters.Roles = @('editors')
+    $editorPatch = Invoke-UDCalendarApi @privateParameters
+    Assert-CalendarTest ($editorPatch.StatusCode -eq 200) 'Editor must be able to patch a private event.'
     $wrongCalendar = Invoke-UDCalendarApi -Method GET -Identity tester -Path $database -Id test-id
     Assert-CalendarTest ($wrongCalendar.StatusCode -eq 404) 'Event leaked into default calendar.'
     $collision = Invoke-UDCalendarApi -Method POST -Identity tester -Path $database -Body $json
