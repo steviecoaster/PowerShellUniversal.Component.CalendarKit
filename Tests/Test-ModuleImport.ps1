@@ -5,8 +5,6 @@ if (-not ('Endpoint' -as [type])) {
     Add-Type -TypeDefinition 'public class Endpoint {}'
 }
 $expectedCommands = @(
-    'New-UDCalendar'
-    'New-UDManagedCalendar'
     'New-UDCalendarKit'
     'New-UDManagedCalendarKit'
     'Add-UDCalendarEvent'
@@ -54,18 +52,24 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
         if ($unexpectedCommands.Count -gt 0) {
             throw "Unexpected exports in ${modulePath}: $($unexpectedCommands -join ', ')"
         }
-        foreach ($commandName in @('New-UDCalendar', 'New-UDManagedCalendar')) {
+        foreach ($retiredCommand in @('New-UDCalendar', 'New-UDManagedCalendar')) {
+            if (Test-Path -LiteralPath (Join-Path $directory "public\$retiredCommand.ps1")) {
+                throw "Retired constructor is still packaged: $retiredCommand"
+            }
+        }
+        foreach ($commandName in @('New-UDCalendarKit', 'New-UDManagedCalendarKit')) {
             $default = & $commandName -Id 'calendar-default'
             if ($default.readOnly -or $default.defaultView -ne 'week' -or
-                $default.ContainsKey('height') -or $default.ContainsKey('views') -or $default.theme -ne 'app') {
+                $default.height -ne 720 -or $default.ContainsKey('views') -or
+                $default.theme -ne 'app' -or $default.weekStartsOn -ne 0) {
                 throw "$commandName changed the default display settings."
             }
             $readOnly = & $commandName -Id 'calendar-readonly' -ReadOnly -Height 320
             if (-not $readOnly.readOnly -or $readOnly.defaultView -ne 'week' -or $readOnly.height -ne 320) {
                 throw "$commandName did not apply read-only display settings."
             }
-            $custom = & $commandName -Id 'calendar-custom' -DefaultView 'MONTH' -Height 450
-            if ($custom.defaultView -cne 'month' -or $custom.height -ne 450) {
+            $custom = & $commandName -Id 'calendar-custom' -DefaultView 'MONTH' -Height 450 -WeekStartsOn 1
+            if ($custom.defaultView -cne 'month' -or $custom.height -ne 450 -or $custom.weekStartsOn -ne 1) {
                 throw "$commandName did not apply the default view and height."
             }
             if ((Get-Command $commandName).Parameters.ContainsKey('Views')) {
@@ -85,7 +89,7 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
             $managedCalendarKit.defaultView -ne 'week' -or $managedCalendarKit.height -ne 720) {
             throw 'New-UDManagedCalendarKit changed its default settings.'
         }
-        foreach ($commandName in @('New-UDCalendar', 'New-UDManagedCalendar', 'New-UDCalendarKit', 'New-UDManagedCalendarKit')) {
+        foreach ($commandName in @('New-UDCalendarKit', 'New-UDManagedCalendarKit')) {
             $preset = & $commandName -Theme 'CALM'
             if ($preset.theme -cne 'calm') {
                 throw "$commandName did not apply an explicit CalendarKit preset."

@@ -4,7 +4,7 @@ function Add-UDCalendarEvent {
 Adds an event to a calendar component.
 
 .DESCRIPTION
-Pushes an event to an existing New-UDCalendar component using Set-UDElement.
+Pushes an event to an existing New-UDCalendarKit component using Set-UDElement.
 This does not persist the event or invoke its add callback. Requires PSU app context.
 DateTime and DateTimeOffset values are converted to round-trip strings.
 

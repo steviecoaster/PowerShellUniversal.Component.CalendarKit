@@ -6,7 +6,7 @@ Replaces all events on a calendar component.
 .DESCRIPTION
 Pushes an entire event array to the client and replaces the calendar's event state.
 Useful when events are managed server-side (e.g. in $Session) and you want a reliable refresh.
-Targets New-UDCalendar and requires PSU app context. Does not persist changes or
+Targets New-UDCalendarKit and requires PSU app context. Does not persist changes or
 invoke event callbacks. An empty array clears the calendar; null entries are skipped.
 
 .PARAMETER Id

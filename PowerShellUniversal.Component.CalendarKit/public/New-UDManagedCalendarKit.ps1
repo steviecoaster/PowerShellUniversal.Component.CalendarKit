@@ -11,6 +11,8 @@ React 18 or 19.
 Unique component ID. Defaults to a new GUID.
 .PARAMETER DefaultView
 Initial CalendarKit view: month, week, day, or agenda. Defaults to week.
+.PARAMETER WeekStartsOn
+First day of the week: 0 (Sunday) through 6 (Saturday). Defaults to 0.
 .PARAMETER ApiBase
 Base URL of the CalendarKit API. Defaults to /calendarkit.
 .PARAMETER ReadOnly
@@ -48,6 +50,10 @@ System.Collections.Hashtable
         [string]$DefaultView = 'week',
 
         [Parameter()]
+        [ValidateRange(0, 6)]
+        [int]$WeekStartsOn = 0,
+
+        [Parameter()]
         [string]$ApiBase = '/calendarkit',
 
         [Parameter()]
@@ -76,6 +82,7 @@ System.Collections.Hashtable
         type = 'ud-managed-calendar-kit'
         id = $Id
         defaultView = $DefaultView.ToLowerInvariant()
+        weekStartsOn = $WeekStartsOn
         apiBase = $ApiBase.TrimEnd('/')
         readOnly = [bool]$ReadOnly
         height = $Height

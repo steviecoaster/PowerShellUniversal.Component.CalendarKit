@@ -6,7 +6,7 @@ Creates a CalendarKit Pro calendar component.
 Creates a CalendarKit Pro Scheduler with browser-local event state and its native
 event editor. Register callbacks to persist changes; this command does not
 use SQLite or the managed calendar API. Requires a PSU host that provides React 18
-or 19. New-UDCalendar provides the same scheduler with additional display options.
+or 19.
 All-day end dates are exclusive; timed callback dates are ISO 8601 timestamps.
 .PARAMETER Id
 Unique component ID. Defaults to a new GUID.
@@ -14,6 +14,8 @@ Unique component ID. Defaults to a new GUID.
 Initial event array with id, title, start, end, and optional allDay and extendedProps.
 .PARAMETER DefaultView
 Initial CalendarKit view: month, week, day, or agenda. Defaults to week.
+.PARAMETER WeekStartsOn
+First day of the week: 0 (Sunday) through 6 (Saturday). Defaults to 0.
 .PARAMETER OnEventAdd
 Endpoint called when a user creates an event. Receives the event in $EventData.
 .PARAMETER OnEventUpdate
@@ -62,6 +64,10 @@ System.Collections.Hashtable
         [string]$DefaultView = 'week',
 
         [Parameter()]
+        [ValidateRange(0, 6)]
+        [int]$WeekStartsOn = 0,
+
+        [Parameter()]
         [Endpoint]$OnEventAdd,
 
         [Parameter()]
@@ -107,6 +113,7 @@ System.Collections.Hashtable
         id = $Id
         initialEvents = $InitialEvents
         defaultView = $DefaultView.ToLowerInvariant()
+        weekStartsOn = $WeekStartsOn
         readOnly = [bool]$ReadOnly
         height = $Height
         theme = $Theme.ToLowerInvariant()

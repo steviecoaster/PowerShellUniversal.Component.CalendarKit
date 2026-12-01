@@ -69,7 +69,7 @@ PowerShellVersion = '5.1'
 # NestedModules = @()
 
 # Functions to export from this module, for best performance, do not use wildcards and do not delete the entry, use an empty array if there are no functions to export.
-FunctionsToExport = 'New-UDCalendar', 'New-UDManagedCalendar', 'New-UDCalendarKit', 'New-UDManagedCalendarKit', 'Add-UDCalendarEvent', 'Set-UDCalendarEvent',
+FunctionsToExport = 'New-UDCalendarKit', 'New-UDManagedCalendarKit', 'Add-UDCalendarEvent', 'Set-UDCalendarEvent',
                'Get-UDCalendarDatabasePath', 'Invoke-UDCalendarApi', 
                'Initialize-UDCalendarSqlite', 'Get-UDCalendarEvent', 
                'Save-UDCalendarEvent', 'Remove-UDCalendarEvent',
