@@ -38,6 +38,11 @@ try {
     if (-not $bundle) {
         throw 'Webpack did not produce a production bundle in dist.'
     }
+    $calendarKitLicense = Join-Path $PSScriptRoot 'node_modules\calendarkit-pro\LICENSE'
+    if (-not (Test-Path -LiteralPath $calendarKitLicense -PathType Leaf)) {
+        throw 'CalendarKit Pro LICENSE is missing. Do not distribute the bundle without its upstream notice.'
+    }
+    Copy-Item -LiteralPath $calendarKitLicense -Destination (Join-Path $PSScriptRoot 'dist\CalendarKit-Pro-LICENSE.txt') -Force
     $null = New-Item -Path $OutputPath -ItemType Directory -Force
     foreach ($folder in @('public', 'private', '.universal')) {
         $source = Join-Path $modulePath $folder

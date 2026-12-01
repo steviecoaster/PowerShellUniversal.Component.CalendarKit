@@ -51,3 +51,12 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
     } $directory
     Write-Host "CalendarKit role and authenticated endpoint definitions verified: $directory"
 }
+
+$upstreamLicense = Get-Content -LiteralPath (Join-Path $root 'node_modules\calendarkit-pro\LICENSE') -Raw
+foreach ($directory in @((Join-Path $root 'dist'), (Join-Path $root "output\$moduleName"))) {
+    $packagedLicense = Get-Content -LiteralPath (Join-Path $directory 'CalendarKit-Pro-LICENSE.txt') -Raw
+    if ($packagedLicense -cne $upstreamLicense) {
+        throw "Packaged CalendarKit Pro license does not match the installed upstream notice: $directory"
+    }
+    Write-Host "CalendarKit Pro license verified: $directory"
+}
