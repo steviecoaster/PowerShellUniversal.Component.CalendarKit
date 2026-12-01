@@ -28,6 +28,9 @@ In PSU, open **Secure > Application Tokens** and create an app token for the
 identity used by your integration, with the appropriate roles and an expiration.
 See [PSU app tokens](https://docs.devolutions.net/powershell-universal/security/app-tokens/).
 Send the token as `Authorization: Bearer <token>` on every request.
+Create the token under Application Tokens, not PSU's Secret Variables. If
+enhanced app token security is enabled, save the token securely when it is
+created; PSU cannot show it again afterward.
 
 - Use a dedicated automation identity and the least-privileged token roles.
   Grant that identity or one of its token roles View, Edit, or Manage on the
@@ -41,9 +44,11 @@ Send the token as `Authorization: Bearer <token>` on every request.
   `Roles` in the JSON body to try to authorize a request. App entry-role settings
   do not authorize or restrict these separate API routes.
 
-Supply `PSU_APP_TOKEN` through your shell's environment or a CI secret store;
-never commit the token, paste it into examples, or disable TLS verification.
-The examples assume that environment variable is already set.
+Set `PSU_APP_TOKEN` in the environment of the client running these examples,
+using the app token value without the `Bearer` prefix. For CI, provide that
+environment variable from your CI secret store. Never commit the token, paste
+it into examples, or disable TLS verification. The examples assume the
+environment variable is already set.
 
 ## PowerShell: Invoke-RestMethod
 
@@ -57,7 +62,7 @@ It creates and later deletes only its own sample event.
 $ErrorActionPreference = 'Stop'
 $baseUri = 'https://psu.example.com' # Replace with your server's origin.
 if ([string]::IsNullOrWhiteSpace($env:PSU_APP_TOKEN)) {
-    throw 'Set PSU_APP_TOKEN from your secret store before running this example.'
+    throw 'Create an app token in PSU under Secure > Application Tokens, then set PSU_APP_TOKEN in your client environment.'
 }
 $request = @{
     Headers = @{
@@ -168,7 +173,7 @@ a nonzero exit code while retaining the server's error response.
 
 ```bash
 set -euo pipefail
-: "${PSU_APP_TOKEN:?Set PSU_APP_TOKEN from your secret store}"
+: "${PSU_APP_TOKEN:?Create an app token in PSU under Secure > Application Tokens, then set PSU_APP_TOKEN in your client environment}"
 base_url='https://psu.example.com'
 calendar_id='default' # Replace with an existing calendar you can edit.
 calendar_uri="$base_url/calendarkit/calendars/$(printf '%s' "$calendar_id" | jq -sRr @uri)"
