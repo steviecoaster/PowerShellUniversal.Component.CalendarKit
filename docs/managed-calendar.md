@@ -2,7 +2,7 @@
 
 [Back to CalendarKit](../README.md) | [Setup](getting-started.md) | [Permissions](authentication-and-permissions.md)
 
-`New-UDManagedCalendar` handles API requests and SQLite persistence for you.
+`New-UDManagedCalendarKit` handles API requests and SQLite persistence for you.
 CalendarKit's sidebar lets users toggle calendar visibility. Only accessible
 calendars are loaded, and editing controls follow the user's permissions.
 
@@ -41,6 +41,38 @@ controls remain PSU components. Calendars follow the PSU app's light/dark theme
 when PSU exposes it as a `data-theme` attribute. Otherwise CalendarKit's native
 theme detection applies.
 
+## App themes and Chameleon
+
+All calendar commands now default to `-Theme app`: the scheduler uses the app's
+MUI page background, text, primary, divider, and status colors and font family.
+Muted and accent surfaces are derived from those colors rather than copying a
+paper color that may belong to a different light/dark palette.
+Chameleon's `New-UDThemePicker` updates those values live through PSU's theme
+provider; no Chameleon dependency is required by the calendar itself.
+Open settings dialogs follow the calendar's updated colors too.
+
+For example, with Chameleon installed:
+
+```powershell
+$themes = @((Get-UDTheme) + (Get-UDChameleonTheme))
+New-UDApp -Title 'Team schedule' -HeaderContent {
+    New-UDThemePicker -Themes $themes
+} -Content {
+    New-UDManagedCalendarKit -Id 'team-schedule' -Theme app
+}
+```
+
+Omit `-Theme` for the same behavior. Use `-Theme calm`, `-Theme vivid`, or
+`-Theme editorial` to opt a particular calendar out of app palette/font changes.
+These presets still follow PSU's light/dark switch. Existing scripts explicitly
+using a preset are unchanged; scripts that omitted it now inherit the app theme
+instead of CalendarKit's `calm` palette.
+
+CalendarKit's native layout and controls are retained. Individual calendar/event
+colors remain data: a theme change does not overwrite the colors saved in SQLite.
+App component-specific overrides, font sizing, and shape/layout overrides are
+not copied into CalendarKit.
+
 See the [permissions walkthrough](calendar-permissions-walkthrough.md) for
 screenshots and a complete viewer/editor setup.
 
@@ -58,7 +90,7 @@ $cardParameters = @{
             DefaultView = 'month'
             Height = 450
         }
-        New-UDManagedCalendar @calendarParameters
+        New-UDManagedCalendarKit @calendarParameters
     }
 }
 New-UDCard @cardParameters
@@ -71,11 +103,11 @@ writes through the API.
 
 ## Display options
 
-Both `New-UDManagedCalendar` and `New-UDCalendar` accept `-DefaultView`,
-`-WeekStartsOn`, `-Locale`, and `-Height`. View names are `month`, `week`, `day`,
+Both `New-UDManagedCalendarKit` and `New-UDCalendarKit` accept `-DefaultView`,
+`-WeekStartsOn`, `-Language`, and `-Height`. View names are `month`, `week`, `day`,
 and `agenda`. CalendarKit's native view switcher offers all four views.
-Height is in pixels; omit it for the 720-pixel default. Supported locales are
-`en-US` and `fr`.
+Height is in pixels; omit it for the 720-pixel default. Supported languages are
+`en` and `fr`.
 
 See the [command reference](command-reference.md#components-and-browser-updates)
 for the full parameter list and [stored data and dates](stored-data.md#dates)

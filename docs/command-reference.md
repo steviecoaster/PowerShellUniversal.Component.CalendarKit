@@ -16,7 +16,7 @@ $moduleParameters = @{
 }
 Import-Module @moduleParameters
 
-$helpParameters = @{ Name = 'New-UDManagedCalendar'; Full = $true }
+$helpParameters = @{ Name = 'New-UDManagedCalendarKit'; Full = $true }
 Get-Help @helpParameters
 ```
 
@@ -55,28 +55,39 @@ for role assignment and enterprise claim mapping.
 Use component commands inside a PSU app. Browser update commands require a PSU
 app endpoint context.
 
+The constructors are `New-UDCalendarKit` and `New-UDManagedCalendarKit` only.
+The former `New-UDCalendar` and `New-UDManagedCalendar` names and component
+registrations have been removed; no compatibility aliases are provided. Update
+existing app scripts before deploying this module. Replace `-Locale en-US` with
+`-Language en` (or `-Locale fr` with `-Language fr`); `-WeekStartsOn` remains
+available on both constructors. When upgrading an existing deployment, remove
+the obsolete constructor scripts from the installed module's public folder,
+or deploy to a clean module directory rather than overlaying files.
+
 ### New-UDCalendarKit and New-UDManagedCalendarKit
 
 All calendar component commands use CalendarKit Pro 2.0. CalendarKit Pro requires
 the PSU host to provide React 18 or 19. Calendars follow the PSU light/dark
-`data-theme` setting as it changes. `Theme` selects the CalendarKit visual preset
-and does not control light or dark mode.
+`data-theme` setting as it changes. Both commands default to `-Theme app`,
+which also follows the app's MUI palette and font family, including live Chameleon
+ThemePicker changes. Explicit `-Theme calm`, `-Theme vivid`, or `-Theme editorial`
+keeps CalendarKit's own palette and typography while still following PSU's
+light/dark mode. Existing scripts that explicitly choose a preset keep it.
 
 `New-UDCalendarKit` accepts `Id`, `InitialEvents`, `DefaultView`, `ReadOnly`,
-`Height`, `Theme`, `Layout`, `Language`, and event callbacks `OnEventAdd`,
+`Height`, `WeekStartsOn`, `Theme`, `Layout`, `Language`, and event callbacks `OnEventAdd`,
 `OnEventUpdate`, and `OnEventDelete`. Events stay browser-local unless callbacks
 persist them.
 
 `New-UDManagedCalendarKit` accepts `Id`, `DefaultView`, `ApiBase`, `ReadOnly`,
-`Height`, `Theme`, `Layout`, and `Language`. It loads calendars visible to the
+`Height`, `WeekStartsOn`, `Theme`, `Layout`, and `Language`. It loads calendars visible to the
 authenticated caller, supports calendar metadata management, and persists event
 create, update, and delete operations via the existing API. Moving events between
 calendars is not supported. API permissions remain authoritative; `ReadOnly` only
 changes the UI.
 
-Both use CalendarKit's native view switcher and event editor. For locale and
-week-start configuration use `New-UDCalendar` or
-`New-UDManagedCalendar`. The CalendarKit interface supports English and French;
+Both use CalendarKit's native view switcher and event editor. Use `WeekStartsOn`
+to select the first day of the week and `Language` for English (`en`) or French (`fr`);
 managed settings remain in English.
 Calendars do not automatically refresh when another client
 changes data.
@@ -87,7 +98,7 @@ For an app showing both CalendarKit components, see
 [the CalendarKit Pro sample](../demo/calendarkit-pro.ps1). Run it in an authenticated
 PSU app after installing the built module and enabling the included API endpoints.
 
-### New-UDManagedCalendar
+### New-UDManagedCalendarKit
 
 Creates a persistent, permission-aware calendar using the included API.
 Requires authentication, SQLite, and the module's automatically loaded endpoints.
@@ -98,9 +109,11 @@ Requires authentication, SQLite, and the module's automatically loaded endpoints
 | `ApiBase` | API base URL; defaults to `/calendarkit`. |
 | `DefaultView` | Initial view; defaults to `week`. |
 | `WeekStartsOn` | `0` (Sunday) through `6` (Saturday); defaults to `0`. |
-| `Locale` | `en-US` or `fr`; defaults to `en-US`. |
+| `Language` | `en` or `fr`; defaults to `en`. |
 | `ReadOnly` | Disables editing and hides calendar management/selection controls. |
 | `Height` | Height in pixels, 1-10000; omitted defaults to 720. |
+| `Theme` | `app` (default) follows the app palette and font family; `calm`, `vivid`, and `editorial` select CalendarKit presets. |
+| `Layout` | `classic` (default), `focus`, or `flow`. |
 
 ```powershell
 $appParameters = @{
@@ -111,7 +124,7 @@ $appParameters = @{
             DefaultView = 'month'
             Height = 500
         }
-        New-UDManagedCalendar @calendarParameters
+        New-UDManagedCalendarKit @calendarParameters
     }
 }
 New-UDApp @appParameters
@@ -120,12 +133,12 @@ New-UDApp @appParameters
 Only accessible calendars are loaded. The component refreshes after its own
 writes, not automatically when other clients change data.
 
-### New-UDCalendar
+### New-UDCalendarKit
 
 Creates an app-controlled calendar. No SQLite or CalendarKit API is required.
 Changes remain browser-local unless your callbacks save them.
 
-Accepts `Id`, `DefaultView`, `WeekStartsOn`, `Locale`, `ReadOnly`, and
+Accepts `Id`, `DefaultView`, `WeekStartsOn`, `Language`, `Layout`, `ReadOnly`, `Theme`, and
 `Height` as above, plus:
 
 | Parameter | Meaning |
@@ -163,7 +176,7 @@ $calendarParameters = @{
         Show-UDToast @toastParameters
     }
 }
-New-UDCalendar @calendarParameters
+New-UDCalendarKit @calendarParameters
 ```
 
 These callbacks show notifications only; they do not persist events.
@@ -174,7 +187,7 @@ views are not supported.
 
 ### Add-UDCalendarEvent
 
-Pushes one event into an existing `New-UDCalendar`. Requires `Id` (the component
+Pushes one event into an existing `New-UDCalendarKit`. Requires `Id` (the component
 ID) and `EventData` (a hashtable or custom object). Generates an event ID if omitted.
 Does not save to SQLite or invoke the add callback.
 
@@ -192,7 +205,7 @@ Add-UDCalendarEvent @addParameters
 
 ### Set-UDCalendarEvent
 
-Replaces the entire displayed event list on a `New-UDCalendar`. Requires `Id`
+Replaces the entire displayed event list on a `New-UDCalendarKit`. Requires `Id`
 (the component ID) and `Events` (an array). An empty array clears the display.
 Does not write to SQLite or invoke callbacks.
 
@@ -208,7 +221,7 @@ Set-UDCalendarEvent @refreshParameters
 ```
 
 The read in this example requires SQLite. These push commands target
-`New-UDCalendar`, not `New-UDManagedCalendar`.
+`New-UDCalendarKit`, not `New-UDManagedCalendarKit`.
 
 ## SQLite data commands
 

@@ -17,7 +17,7 @@ to your installed PSU module.
 Every module function has comment-based help:
 
 ```powershell
-$helpParameters = @{ Name = 'New-UDManagedCalendar'; Full = $true }
+$helpParameters = @{ Name = 'New-UDManagedCalendarKit'; Full = $true }
 Get-Help @helpParameters
 $exampleParameters = @{ Name = 'Save-UDCalendarEvent'; Examples = $true }
 Get-Help @exampleParameters

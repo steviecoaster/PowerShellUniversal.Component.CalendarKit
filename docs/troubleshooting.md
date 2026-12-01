@@ -11,6 +11,6 @@
 | A viewer or editor cannot open the app | Check the app's Security > Roles field and the identity's assigned roles. The tested shared app allows `User`, `Administrator`, and `CalendarKit`; ordinary viewers/editors have `User`. Do not assume empty Roles permits entry. Per-calendar grants do not bypass app entry restrictions. Sign out/in after changing identity roles. |
 | A `CalendarKitEnterprise` user cannot open the app | An app restricted to `CalendarKit` and `Administrator` excludes users with only the enterprise role. Change the app's entry restriction; API administrator access does not bypass it. |
 | A signed-in user gets 403 | Check their PSU identity, roles, and the calendar's grants. App access alone does not grant calendar access. |
-| Events disappear after reload | With `New-UDCalendar`, implement persistence. With the managed component, inspect the save request and PSU logs. |
+| Events disappear after reload | With `New-UDCalendarKit`, implement persistence. With the managed component, inspect the save request and PSU logs. |
 | SQLite errors | Check `sqlite3` on the service account's PATH, directory permissions, and the database path in each process. |
 | Another user's changes are missing | Reload the app. There is no cross-browser live synchronization. |

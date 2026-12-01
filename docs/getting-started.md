@@ -7,7 +7,7 @@ PowerShell Universal (PSU), and creating a shared calendar app.
 
 First, build and install the module. Then make SQLite available to PSU, check the
 included API endpoints, and create an authenticated app using
-`New-UDManagedCalendar`. Finally, review the calendar's permissions.
+`New-UDManagedCalendarKit`. Finally, review the calendar's permissions.
 
 The managed calendar saves events in SQLite and supports multiple calendars with
 per-calendar permissions. If your app supplies and saves its own events instead,
@@ -103,7 +103,7 @@ $appParameters = @{
             Id = 'team-calendar'
             DefaultView = 'week'
         }
-        New-UDManagedCalendar @calendarParameters
+        New-UDManagedCalendarKit @calendarParameters
     }
 }
 New-UDApp @appParameters

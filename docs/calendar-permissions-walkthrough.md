@@ -114,7 +114,7 @@ $appParameters = @{
             Id = 'team-calendar'
             DefaultView = 'week'
         }
-        New-UDManagedCalendar @calendarParameters
+        New-UDManagedCalendarKit @calendarParameters
     }
 }
 New-UDApp @appParameters

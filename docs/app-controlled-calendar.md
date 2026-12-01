@@ -2,7 +2,7 @@
 
 [Back to CalendarKit](../README.md) | [Command reference](command-reference.md)
 
-`New-UDCalendar` needs neither SQLite nor the CalendarKit API. Your app supplies
+`New-UDCalendarKit` needs neither SQLite nor the CalendarKit API. Your app supplies
 the events and decides what happens when they change. This is a complete
 app with an event tomorrow:
 
@@ -44,7 +44,7 @@ $appParameters = @{
                 Show-UDToast @toastParameters
             }
         }
-        New-UDCalendar @calendarParameters
+        New-UDCalendarKit @calendarParameters
     }
 }
 New-UDApp @appParameters
@@ -60,7 +60,7 @@ If you want automatic API/SQLite persistence instead, use the
 
 ## Push browser updates
 
-From a PSU app endpoint, you can also push data into an existing `New-UDCalendar`:
+From a PSU app endpoint, you can also push data into an existing `New-UDCalendarKit`:
 
 ```powershell
 $addParameters = @{
