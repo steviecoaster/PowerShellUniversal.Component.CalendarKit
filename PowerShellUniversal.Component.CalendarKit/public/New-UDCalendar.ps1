@@ -45,6 +45,11 @@ Disables user editing. This is a presentation setting, not an authorization boun
 .PARAMETER Height
 Calendar height in pixels. If omitted, the scheduler uses 720 pixels.
 
+.PARAMETER Theme
+Defaults to app: follows the PSU app palette and typography, including live theme
+picker changes. Choose calm, vivid, or editorial for a CalendarKit preset instead.
+All options follow the PSU light/dark mode.
+
 .EXAMPLE
 $Events = @(
     @{
@@ -111,7 +116,11 @@ System.Collections.Hashtable
 
         [Parameter()]
         [ValidateRange(1, 10000)]
-        [int]$Height
+        [int]$Height,
+
+        [Parameter()]
+        [ValidateSet('app', 'calm', 'vivid', 'editorial')]
+        [string]$Theme = 'app'
     )
 
     # Register endpoints
@@ -140,6 +149,7 @@ System.Collections.Hashtable
         onEventDelete = $OnEventDelete
         weekStartsOn  = $WeekStartsOn
         locale        = $Locale
+        theme         = $Theme.ToLowerInvariant()
     }
     if ($PSBoundParameters.ContainsKey('Height')) {
         $component.height = $Height

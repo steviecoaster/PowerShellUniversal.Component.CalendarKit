@@ -48,6 +48,13 @@ export const Dialog = ({ id, title, onClose, children, className = '', themeSour
     for (let ancestor = root.parentElement; ancestor; ancestor = ancestor.parentElement) {
       observer.observe(ancestor, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
     }
+    const calendar = root.closest('.ck-psu-calendar');
+    if (calendar) {
+      observer.observe(calendar, {
+        childList: true, characterData: true, subtree: true, attributes: true,
+        attributeFilter: ['data-theme', 'class', 'style']
+      });
+    }
     return () => observer.disconnect();
   }, [themeSourceRef]);
   useEffect(() => {

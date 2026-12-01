@@ -22,6 +22,10 @@ Disables editing and hides selection and management controls. Displays all
 accessible calendars. This presentation setting is not an authorization boundary.
 .PARAMETER Height
 Calendar height in pixels, from 1 to 10000. Omit for 720 pixels.
+.PARAMETER Theme
+Defaults to app: follows the PSU app palette and typography, including live theme
+picker changes. Choose calm, vivid, or editorial for a CalendarKit preset instead.
+All options follow the PSU light/dark mode.
 .EXAMPLE
 $calendarParameters = @{ Id = 'team-calendar'; DefaultView = 'month' }
 New-UDManagedCalendar @calendarParameters
@@ -63,7 +67,11 @@ System.Collections.Hashtable
 
         [Parameter()]
         [ValidateRange(1, 10000)]
-        [int]$Height
+        [int]$Height,
+
+        [Parameter()]
+        [ValidateSet('app', 'calm', 'vivid', 'editorial')]
+        [string]$Theme = 'app'
     )
     $component = @{
         assetId = $Script:AssetId
@@ -75,6 +83,7 @@ System.Collections.Hashtable
         weekStartsOn = $WeekStartsOn
         locale = $Locale
         apiBase = $ApiBase.TrimEnd('/')
+        theme = $Theme.ToLowerInvariant()
     }
     if ($PSBoundParameters.ContainsKey('Height')) {
         $component.height = $Height

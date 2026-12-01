@@ -18,7 +18,9 @@ Disables editing. This is a presentation setting; API permissions remain authori
 .PARAMETER Height
 Calendar height in pixels. Defaults to 720.
 .PARAMETER Theme
-CalendarKit theme preset: calm, vivid, or editorial. Defaults to calm.
+Defaults to app: follows the PSU app palette and typography, including live theme
+picker changes. Choose calm, vivid, or editorial to use a CalendarKit preset instead.
+All options follow the PSU light/dark mode.
 .PARAMETER Layout
 CalendarKit layout: classic, focus, or flow. Defaults to classic.
 .PARAMETER Language
@@ -56,8 +58,8 @@ System.Collections.Hashtable
         [int]$Height = 720,
 
         [Parameter()]
-        [ValidateSet('calm', 'vivid', 'editorial')]
-        [string]$Theme = 'calm',
+        [ValidateSet('app', 'calm', 'vivid', 'editorial')]
+        [string]$Theme = 'app',
 
         [Parameter()]
         [ValidateSet('classic', 'focus', 'flow')]

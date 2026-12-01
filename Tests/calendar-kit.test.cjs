@@ -22,12 +22,35 @@ global.IS_REACT_ACT_ENVIRONMENT = true;
 const React = require('react');
 const { render, screen, fireEvent, waitFor, cleanup, within, act } = require('@testing-library/react');
 global.react = React;
+const appTheme = {
+  palette: {
+    background: { paper: '#ffffff', default: '#eeeeee' },
+    text: { primary: '#111111', secondary: '#555555' },
+    primary: { main: '#1976d2', light: '#90caf9', contrastText: '#ffffff' },
+    error: { main: '#d32f2f', contrastText: '#ffffff' },
+    warning: { main: '#ed6c02' },
+    action: { selected: 'rgba(0, 0, 0, 0.08)' },
+    divider: '#dddddd'
+  },
+  typography: { fontFamily: 'Arial, sans-serif' }
+};
+const ThemeContext = React.createContext(appTheme);
+const ThemedTypography = ({ text, id, sx, className }) => {
+  const theme = React.useContext(ThemeContext);
+  if (typeof sx !== 'function') return React.createElement('h2', { id }, text);
+  const styles = sx(theme);
+  const selector = '& ~ .ck-psu-scheduler .ck-root';
+  const tokens = Object.entries(styles[selector]).map(([key, value]) => `${key}: ${value};`).join('');
+  return React.createElement(React.Fragment, null,
+    React.createElement('style', null, `#${id} ~ .ck-psu-scheduler .ck-root { ${tokens} }`),
+    React.createElement('span', { id, className, style: { display: styles.display } }));
+};
 const passthrough = ({ children }) => React.createElement('div', null, children);
 global.UniversalDashboard = {
   components: [
     { type: 'mu-paper', component: passthrough },
     { type: 'mu-button', component: ({ text, onClick }) => React.createElement('button', { type: 'button', onClick }, text) },
-    { type: 'mu-typography', component: ({ text, id }) => React.createElement('h2', { id }, text) },
+    { type: 'mu-typography', component: ThemedTypography },
     { type: 'mu-select', component: ({ label, value, options, onChange }) => React.createElement('label', null, label,
       React.createElement('select', { value, onChange: event => onChange(event.target.value) },
         options.map(option => React.createElement('option', { key: option.value, value: option.value }, option.name)))) },
@@ -61,6 +84,48 @@ const WrappedCalendarKitCalendar = require('../Components/calendar-kit.jsx').def
 const { ManagedCalendar } = require('../Components/managed-calendar.jsx');
 const { Dialog } = require('../Components/psu-dialog.jsx');
 afterEach(cleanup);
+
+test('app palette and typography update live without overriding explicit presets', async () => {
+  const source = { current: null };
+  const changedTheme = {
+    ...appTheme,
+    palette: {
+      ...appTheme.palette,
+      background: { paper: '#142536', default: '#102030' },
+      text: { primary: '#fafafa', secondary: '#cccccc' },
+      primary: { main: '#ffaa55', light: '#ffcc99', contrastText: '#111111' }
+    },
+    typography: { fontFamily: 'Georgia, serif' }
+  };
+  const content = (theme, settings = true) => React.createElement(ThemeContext.Provider, { value: theme },
+    React.createElement('div', { ref: source },
+      React.createElement(CalendarKitCalendar, { id: 'app-palette' }),
+      React.createElement(CalendarKitCalendar, { id: 'preset-palette', theme: 'vivid' }),
+      settings && React.createElement(Dialog, {
+        id: 'open-app-settings', title: 'Calendar settings', themeSourceRef: source, onClose() {}
+      })));
+  const { container, rerender } = render(content(appTheme, false));
+  rerender(content(appTheme));
+  const root = container.querySelector('#app-palette .ck-root');
+  const preset = container.querySelector('#preset-palette .ck-root');
+  const overlay = container.querySelector('.ud-calendar-overlay');
+  assert.equal(getComputedStyle(root).getPropertyValue('--ck-primary'), '#1976d2');
+  assert.equal(getComputedStyle(root).getPropertyValue('--ck-background'), '#eeeeee');
+  assert.equal(getComputedStyle(root).getPropertyValue('--ck-font'), 'Arial, sans-serif');
+  assert.equal(preset.getAttribute('data-ck-theme'), 'vivid');
+  assert.equal(container.querySelector('#preset-palette-app-theme'), null);
+  const presetPrimary = getComputedStyle(preset).getPropertyValue('--ck-primary');
+  assert.notEqual(presetPrimary, '#1976d2');
+  rerender(content(changedTheme));
+  await waitFor(() => {
+    assert.equal(getComputedStyle(root).getPropertyValue('--ck-background'), '#102030');
+    assert.equal(getComputedStyle(root).getPropertyValue('--ck-muted'), 'color-mix(in srgb, #fafafa 5%, #102030)');
+    assert.equal(getComputedStyle(root).getPropertyValue('--ck-accent'), 'color-mix(in srgb, #ffaa55 12%, #102030)');
+    assert.equal(getComputedStyle(root).getPropertyValue('--ck-font'), 'Georgia, serif');
+    assert.equal(overlay.style.getPropertyValue('--ck-primary'), '#ffaa55');
+  });
+  assert.equal(getComputedStyle(preset).getPropertyValue('--ck-primary'), presetPrimary);
+});
 
 test('settings dialogs use the scheduler theme and retain keyboard dismissal', () => {
   const source = document.createElement('div');

@@ -57,7 +57,7 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
         foreach ($commandName in @('New-UDCalendar', 'New-UDManagedCalendar')) {
             $default = & $commandName -Id 'calendar-default'
             if ($default.readOnly -or $default.defaultView -ne 'week' -or
-                $default.ContainsKey('height') -or $default.ContainsKey('views')) {
+                $default.ContainsKey('height') -or $default.ContainsKey('views') -or $default.theme -ne 'app') {
                 throw "$commandName changed the default display settings."
             }
             $readOnly = & $commandName -Id 'calendar-readonly' -ReadOnly -Height 320
@@ -75,7 +75,7 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
         $calendarKit = New-UDCalendarKit -Id 'calendar-kit-default'
         if ($calendarKit.type -ne 'ud-calendar-kit' -or
             $calendarKit.defaultView -ne 'week' -or $calendarKit.height -ne 720 -or
-            $calendarKit.theme -ne 'calm' -or $calendarKit.layout -ne 'classic' -or
+            $calendarKit.theme -ne 'app' -or $calendarKit.layout -ne 'classic' -or
             $calendarKit.language -ne 'en') {
             throw 'New-UDCalendarKit changed its default settings.'
         }
@@ -84,6 +84,12 @@ foreach ($directory in @((Join-Path $root $moduleName), (Join-Path $root "output
             $managedCalendarKit.apiBase -ne '/calendarkit' -or
             $managedCalendarKit.defaultView -ne 'week' -or $managedCalendarKit.height -ne 720) {
             throw 'New-UDManagedCalendarKit changed its default settings.'
+        }
+        foreach ($commandName in @('New-UDCalendar', 'New-UDManagedCalendar', 'New-UDCalendarKit', 'New-UDManagedCalendarKit')) {
+            $preset = & $commandName -Theme 'CALM'
+            if ($preset.theme -cne 'calm') {
+                throw "$commandName did not apply an explicit CalendarKit preset."
+            }
         }
         foreach ($commandName in @('New-UDCalendarKit', 'New-UDManagedCalendarKit')) {
             $custom = & $commandName -DefaultView 'MONTH' -Theme 'VIVID' -Layout 'FOCUS' -Language 'FR'

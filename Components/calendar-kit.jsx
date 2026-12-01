@@ -1,7 +1,34 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Scheduler } from 'calendarkit-pro';
 import { enUS, fr } from 'date-fns/locale';
 import { withComponentFeatures } from 'universal-dashboard';
+import { getComponent } from './psu-dialog';
+
+const Typography = getComponent('mu-typography');
+
+const appThemeStyles = ({ palette, typography }) => ({
+  display: 'none',
+  // PSU's registered MUI component shares the app's ThemeProvider.
+  '& ~ .ck-psu-scheduler .ck-root': {
+    '--ck-background': palette.background.default,
+    '--ck-foreground': palette.text.primary,
+    '--ck-muted': `color-mix(in srgb, ${palette.text.primary} 5%, ${palette.background.default})`,
+    '--ck-accent': `color-mix(in srgb, ${palette.primary.main} 12%, ${palette.background.default})`,
+    '--ck-muted-foreground': palette.text.secondary,
+    '--ck-border': palette.divider,
+    '--ck-primary': palette.primary.main,
+    '--ck-primary-foreground': palette.primary.contrastText,
+    '--ck-ring': palette.primary.main,
+    '--ck-destructive': palette.error.main,
+    '--ck-destructive-foreground': palette.error.contrastText,
+    '--ck-warning': palette.warning.main,
+    '--ck-event': palette.primary.main,
+    '--ck-event-ink-light': palette.primary.main,
+    '--ck-event-ink-dark': palette.primary.light,
+    '--ck-font': typography.fontFamily,
+    '--ck-font-display': typography.fontFamily
+  }
+});
 
 const pad = (value) => String(value).padStart(2, '0');
 const emptyEvents = [];
@@ -117,7 +144,7 @@ export const CalendarKitCalendar = (props) => {
   props = props || {};
   const {
     id, initialEvents = emptyEvents, defaultView = 'week', readOnly = false, height = 720,
-    theme = 'calm', layout = 'classic', language, locale = 'en-US', weekStartsOn = 0,
+    theme = 'app', layout = 'classic', language, locale = 'en-US', weekStartsOn = 0,
     onEventAdd, onEventUpdate, onEventDelete,
     activeCalendarId, editableCalendars, calendars, onCalendarToggle, canCreateEvent = true
   } = props;
@@ -230,6 +257,10 @@ export const CalendarKitCalendar = (props) => {
   return (
     <div ref={calendarRef} id={id} className="ck-psu-calendar">
       {error && <p className="ck-psu-calendar-error" role="alert">{error}</p>}
+      {theme === 'app' && <Suspense fallback={null}>
+        <Typography id={`${id}-app-theme`} className="ck-psu-app-theme"
+          component="span" text="" sx={appThemeStyles} />
+      </Suspense>}
       <div className="ck-psu-scheduler" style={{ height: `${height}px` }}>
       <Scheduler
         events={calendarEvents}
@@ -237,7 +268,7 @@ export const CalendarKitCalendar = (props) => {
         onViewChange={setView}
         onDateChange={setDate}
         readOnly={readOnly || !canCreateEvent}
-        theme={theme}
+        theme={theme === 'app' ? 'calm' : theme}
         mode={colorMode}
         layout={layout}
         language={language || (locale.toLowerCase().startsWith('fr') ? 'fr' : 'en')}
