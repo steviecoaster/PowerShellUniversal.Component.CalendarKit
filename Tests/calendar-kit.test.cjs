@@ -85,6 +85,32 @@ const { ManagedCalendar } = require('../Components/managed-calendar.jsx');
 const { Dialog } = require('../Components/psu-dialog.jsx');
 afterEach(cleanup);
 
+test('app-controlled calendar shows an empty Default calendar and toggles its events locally', async () => {
+  const props = {
+    id: 'default-calendar-test',
+    calendars: [{ id: 'default', label: 'Default', color: '#1565c0', active: true }],
+    activeCalendarId: 'default'
+  };
+  const { rerender } = render(React.createElement(CalendarKitCalendar, props));
+  const checkbox = await screen.findByRole('checkbox', { name: 'Default' });
+  assert.equal(checkbox.checked, true);
+  const start = new Date();
+  start.setHours(10, 0, 0, 0);
+  rerender(React.createElement(CalendarKitCalendar, {
+    ...props,
+    initialEvents: [{
+      id: 'delivery', calendarId: 'default', title: 'Shop delivery',
+      start, end: new Date(start.getTime() + 3600000)
+    }]
+  }));
+  await screen.findByRole('button', { name: /Shop delivery,/ });
+  fireEvent.click(checkbox);
+  await waitFor(() => assert.equal(screen.queryByRole('button', { name: /Shop delivery,/ }), null));
+  assert.equal(checkbox.checked, false);
+  fireEvent.click(checkbox);
+  await screen.findByRole('button', { name: /Shop delivery,/ });
+});
+
 test('app palette and typography update live without overriding explicit presets', async () => {
   const source = { current: null };
   const changedTheme = {
@@ -372,9 +398,61 @@ test('renders view-only events without allowing edits', async () => {
   }));
   fireEvent.click(await screen.findByRole('button', { name: /View only,/ }));
   const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-  assert.match((await screen.findByRole('alert')).textContent, /permission/);
+  assert.equal(within(dialog).queryByRole('button', { name: 'Delete' }), null);
+  assert.equal(within(dialog).queryByRole('button', { name: /Edit|Save|Duplicate/ }), null);
+  assert.ok(within(dialog).getByText('This event is read-only.'));
+  assert.equal(screen.queryByRole('alert'), null);
+  assert.equal(screen.queryByText(/Event deleted/i), null);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+  await waitFor(() => assert.ok(!screen.queryByRole('dialog')));
+  fireEvent.contextMenu(screen.getByRole('button', { name: /View only,/ }));
+  assert.equal(screen.queryByRole('menu'), null);
   assert.equal(callbacks.length, 0);
+});
+
+test('read-only all-day bookings show staff instructions and leave editable events usable', async () => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  render(React.createElement(CalendarKitCalendar, {
+    id: 'mixed-bookings', defaultView: 'month',
+    initialEvents: [
+      { id: 'booking', title: 'Booked appointment', start, allDay: true, editable: false,
+        description: 'Staff can cancel or reschedule this booking from Slot Admin.' },
+      { id: 'note', title: 'Editable note', start, allDay: true }
+    ]
+  }));
+  const booking = await screen.findByRole('button', { name: /Booked appointment,/ });
+  fireEvent.contextMenu(booking);
+  assert.equal(screen.queryByRole('menu'), null);
+  fireEvent.click(booking);
+  const details = await screen.findByRole('dialog', { name: 'Booked appointment' });
+  assert.ok(within(details).getByText(/Slot Admin/));
+  assert.equal(within(details).queryByRole('button', { name: 'Delete' }), null);
+  fireEvent.keyDown(details, { key: 'Escape' });
+  await waitFor(() => assert.ok(!screen.queryByRole('dialog')));
+  fireEvent.click(screen.getByRole('button', { name: /Editable note,/ }));
+  const popup = await screen.findByRole('dialog');
+  assert.ok(within(popup).getByRole('button', { name: 'Edit' }));
+  assert.ok(within(popup).getByRole('button', { name: 'Delete' }));
+});
+
+test('read-only recurring occurrences cannot open native edit or context actions', async () => {
+  const start = new Date();
+  start.setHours(10, 0, 0, 0);
+  render(React.createElement(CalendarKitCalendar, {
+    id: 'read-only-series',
+    initialEvents: [{ id: 'series', title: 'View-only series', start,
+      end: new Date(start.getTime() + 3600000), editable: false,
+      recurrence: { freq: 'DAILY', interval: 1 } }]
+  }));
+  const occurrence = (await screen.findAllByRole('button', { name: /View-only series,/ }))[0];
+  assert.notEqual(occurrence.getAttribute('data-ck-event-id'), 'series');
+  fireEvent.contextMenu(occurrence);
+  assert.equal(screen.queryByRole('menu'), null);
+  fireEvent.click(occurrence);
+  const details = await screen.findByRole('dialog', { name: 'View-only series' });
+  assert.ok(within(details).getByText('This event is read-only.'));
+  assert.equal(within(details).queryByRole('button', { name: 'Delete' }), null);
 });
 
 test('managed calendars load and persist events through the API', async () => {
@@ -427,6 +505,59 @@ test('managed calendars load and persist events through the API', async () => {
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test('managed calendar retains its settings gear and protects app-supplied bookings', async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    calls.push({ url, method: options.method || 'GET' });
+    return { ok: true, status: 200, json: async () => url.endsWith('/calendars')
+      ? { canCreate: true, calendars: [{ id: 'default', name: 'Default', color: '#123456', canEdit: true, canManage: true }] }
+      : [] };
+  };
+  try {
+    const start = new Date();
+    start.setHours(10, 0, 0, 0);
+    render(React.createElement(ManagedCalendar, {
+      id: 'booking-overlay', apiBase: '/butchershop-calendarkit',
+      readOnlyEvents: [{ id: 'butchershop-order:1', title: 'Booked order', start, end: new Date(start.getTime() + 3600000) }]
+    }));
+    await screen.findByRole('checkbox', { name: 'Default' });
+    const gear = screen.getByRole('button', { name: 'Calendar settings' });
+    assert.equal(gear.disabled, false);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Default' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Booked order,/ }));
+    const details = await screen.findByRole('dialog');
+    assert.equal(within(details).queryByRole('button', { name: 'Delete' }), null);
+    assert.ok(within(details).getByText('This event is read-only.'));
+    assert.equal(screen.queryByRole('alert'), null);
+    assert.equal(calls.some(call => call.method !== 'GET'), false);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('managed API scheduling items remain read-only even on an editable calendar', async () => {
+  const originalFetch = global.fetch;
+  const writes = [];
+  const start = new Date();
+  start.setHours(10, 0, 0, 0);
+  global.fetch = async (url, options = {}) => {
+    if (options.method) writes.push(options.method);
+    return { ok: true, status: 200, json: async () => url.endsWith('/calendars')
+      ? { canCreate: true, calendars: [{ id: 'don', name: "Don's", color: '#123456', canEdit: true, canManage: true }] }
+      : [{ id: 'butchershop-order:1', title: 'Confirmed booking', start, end: new Date(start.getTime() + 3600000), editable: false }] };
+  };
+  try {
+    render(React.createElement(ManagedCalendar, { id: 'read-only-api-booking' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Confirmed booking,/ }));
+    const details = await screen.findByRole('dialog');
+    assert.equal(within(details).queryByRole('button', { name: 'Delete' }), null);
+    assert.ok(within(details).getByText('This event is read-only.'));
+    assert.equal(screen.queryByRole('alert'), null);
+    assert.equal(writes.length, 0);
+  } finally { global.fetch = originalFetch; }
 });
 
 test('managed edits send versioned partial patches and recover from conflicts', async () => {
@@ -580,6 +711,35 @@ test('managed calendars report failed writes and reload persisted events', async
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     assert.equal((await screen.findByRole('alert')).textContent, 'Access denied');
     await waitFor(() => assert.equal(screen.queryByRole('button', { name: /Rejected event,/ }), null));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('managed calendar reports plain-text endpoint errors without a JSON parse error', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response('Failed to import function: obsolete app page', {
+    status: 400, headers: { 'Content-Type': 'text/plain' }
+  });
+  try {
+    render(React.createElement(ManagedCalendar, { id: 'plain-text-error' }));
+    const alert = await screen.findByRole('alert');
+    assert.equal(alert.textContent, 'Request failed (400). Failed to import function: obsolete app page');
+    assert.doesNotMatch(alert.textContent, /Unexpected token/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('managed calendar identifies malformed JSON responses even with a JSON content type', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response('Failed to import function', {
+    status: 400, headers: { 'Content-Type': 'application/json' }
+  });
+  try {
+    render(React.createElement(ManagedCalendar, { id: 'invalid-json-error' }));
+    assert.equal((await screen.findByRole('alert')).textContent,
+      'Calendar API returned invalid JSON (400). Check the PSU endpoint logs.');
   } finally {
     global.fetch = originalFetch;
   }

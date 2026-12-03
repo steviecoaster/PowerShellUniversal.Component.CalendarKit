@@ -16,6 +16,7 @@ const grantFields = [
   ['EditUsers', 'Edit users'], ['EditRoles', 'Edit roles'],
   ['ManageUsers', 'Manage users'], ['ManageRoles', 'Manage roles']
 ];
+const emptyReadOnlyEvents = [];
 
 const eventFields = [
   'title', 'start', 'end', 'allDay', 'extendedProps', 'description', 'location',
@@ -97,7 +98,7 @@ const DeleteCalendarConfirmation = ({ id, name, onDelete, onClose, themeSourceRe
 export const ManagedCalendar = (props) => {
   const {
     id, defaultView = 'week', weekStartsOn = 0, locale = 'en-US', apiBase = '/calendarkit',
-    readOnly = false, height, theme, layout, language
+    readOnly = false, height, theme, layout, language, readOnlyEvents = emptyReadOnlyEvents
   } = props || {};
   const [calendars, setCalendars] = useState([]);
   const [events, setEvents] = useState([]);
@@ -119,16 +120,23 @@ export const ManagedCalendar = (props) => {
       ...options,
       headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers }
     });
-    if (!response.ok) {
-      let message = `Request failed (${response.status}).`;
-      const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        const body = await response.json();
-        if (body.error) message = body.error;
-      }
-      throw new Error(message);
+    const contentType = response.headers?.get('content-type') || '';
+    if (!response.ok && !contentType.includes('application/json')) {
+      const details = (await response.text()).trim().slice(0, 500);
+      throw new Error(`Request failed (${response.status}).${details ? ` ${details}` : ''}`);
     }
-    return response.status === 204 ? null : response.json();
+    if (response.status === 204) return null;
+    let body;
+    try {
+      body = await response.json();
+    } catch (failure) {
+      if (failure instanceof SyntaxError) {
+        throw new Error(`Calendar API returned invalid JSON (${response.status}). Check the PSU endpoint logs.`);
+      }
+      throw failure;
+    }
+    if (!response.ok) throw new Error(body.error || `Request failed (${response.status}).`);
+    return body;
   }, [apiBase]);
 
   const refresh = useCallback(async () => {
@@ -137,7 +145,7 @@ export const ManagedCalendar = (props) => {
       const data = await request('/calendars');
       const groups = await Promise.all(data.calendars.map(async calendar => {
         const items = await request(`/calendars/${encodeURIComponent(calendar.id)}/events`);
-        return items.map(event => ({ ...event, calendarId: calendar.id, editable: calendar.canEdit }));
+        return items.map(event => ({ ...event, calendarId: calendar.id, editable: calendar.canEdit && event.editable !== false }));
       }));
       if (generation.current !== current) return;
       setCalendars(data.calendars);
@@ -162,6 +170,10 @@ export const ManagedCalendar = (props) => {
   }, [refresh]);
 
   const editableCalendars = calendars.filter(calendar => calendar.canEdit);
+  const displayedEvents = useMemo(() => [
+    ...events,
+    ...readOnlyEvents.map(event => ({ ...event, editable: false, draggable: false, resizable: false }))
+  ], [events, readOnlyEvents]);
   const defaultCalendarId = editableCalendars[0]?.id || '';
   const schedulerCalendars = useMemo(() => [...calendars]
     .sort((a, b) => Number(b.id === defaultCalendarId) - Number(a.id === defaultCalendarId))
@@ -241,7 +253,7 @@ export const ManagedCalendar = (props) => {
       </div>}
       {error && <p className="ud-calendar-error" role="alert">{error}</p>}
       {loading ? <p>Loading calendars...</p> :
-        <CalendarKitCalendar id={id} initialEvents={events} defaultView={defaultView}
+        <CalendarKitCalendar id={id} initialEvents={displayedEvents} defaultView={defaultView}
           weekStartsOn={weekStartsOn} locale={locale} activeCalendarId={defaultCalendarId} canCreateEvent={!!defaultCalendarId}
           editableCalendars={editableCalendars}
           calendars={schedulerCalendars}

@@ -43,7 +43,9 @@ export const Dialog = ({ id, title, onClose, children, className = '', themeSour
       overlay.current.style.colorScheme = styles.colorScheme;
     };
     update();
-    const observer = new MutationObserver(update);
+    const observer = new MutationObserver(records => {
+      if (records.some(record => !overlay.current.contains(record.target))) update();
+    });
     observer.observe(root, { attributes: true, attributeFilter: ['data-ck-mode', 'data-ck-theme', 'class', 'style'] });
     for (let ancestor = root.parentElement; ancestor; ancestor = ancestor.parentElement) {
       observer.observe(ancestor, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });

@@ -17,6 +17,9 @@ Initial CalendarKit view: month, week, day, or agenda. Defaults to week.
 First day of the week: 0 (Sunday) through 6 (Saturday). Defaults to 0.
 .PARAMETER ApiBase
 Base URL of the CalendarKit API. Defaults to /calendarkit.
+.PARAMETER ReadOnlyEvents
+Additional app-supplied events displayed alongside API events. These events
+cannot be edited or deleted and are never saved through the calendar API.
 .PARAMETER ReadOnly
 Disables editing. This is a presentation setting; API permissions remain authoritative.
 .PARAMETER Height
@@ -59,6 +62,9 @@ System.Collections.Hashtable
         [string]$ApiBase = '/calendarkit',
 
         [Parameter()]
+        [array]$ReadOnlyEvents = @(),
+
+        [Parameter()]
         [switch]$ReadOnly,
 
         [Parameter()]
@@ -86,6 +92,7 @@ System.Collections.Hashtable
         defaultView = $DefaultView.ToLowerInvariant()
         weekStartsOn = $WeekStartsOn
         apiBase = $ApiBase.TrimEnd('/')
+        readOnlyEvents = $ReadOnlyEvents
         readOnly = [bool]$ReadOnly
         height = $Height
         theme = $Theme.ToLowerInvariant()

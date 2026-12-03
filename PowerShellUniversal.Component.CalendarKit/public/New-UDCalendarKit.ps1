@@ -16,6 +16,11 @@ extendedProps. The browser generates missing IDs and defaults a missing end to
 one day after start for all-day events or one hour after start for timed events.
 .PARAMETER DefaultView
 Initial CalendarKit view: month, week, day, or agenda. Defaults to week.
+.PARAMETER Calendars
+Calendar definitions with id, label, color, and optional active. Events use
+calendarId to select a calendar. Sidebar visibility changes are browser-local.
+.PARAMETER ActiveCalendarId
+Default calendar ID for newly created events.
 .PARAMETER WeekStartsOn
 First day of the week: 0 (Sunday) through 6 (Saturday). Defaults to 0.
 .PARAMETER OnEventAdd
@@ -60,6 +65,12 @@ System.Collections.Hashtable
 
         [Parameter()]
         [array]$InitialEvents = @(),
+
+        [Parameter()]
+        [array]$Calendars,
+
+        [Parameter()]
+        [string]$ActiveCalendarId,
 
         [Parameter()]
         [ValidateSet('month', 'week', 'day', 'agenda')]
@@ -114,6 +125,8 @@ System.Collections.Hashtable
         type = 'ud-calendar-kit'
         id = $Id
         initialEvents = $InitialEvents
+        calendars = $Calendars
+        activeCalendarId = $ActiveCalendarId
         defaultView = $DefaultView.ToLowerInvariant()
         weekStartsOn = $WeekStartsOn
         readOnly = [bool]$ReadOnly

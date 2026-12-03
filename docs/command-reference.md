@@ -79,6 +79,10 @@ light/dark mode. Existing scripts that explicitly choose a preset keep it.
 `OnEventUpdate`, and `OnEventDelete`. Events stay browser-local unless callbacks
 persist them.
 
+Events marked `editable: false` open a read-only details dialog without edit,
+duplicate, or delete actions. Their right-click action menu is disabled.
+Editable events retain the native CalendarKit editor and action menu.
+
 `New-UDManagedCalendarKit` accepts `Id`, `DefaultView`, `ApiBase`, `ReadOnly`,
 `Height`, `WeekStartsOn`, `Theme`, `Layout`, and `Language`. It loads calendars visible to the
 authenticated caller, supports calendar metadata management, and persists event
@@ -138,12 +142,18 @@ writes, not automatically when other clients change data.
 Creates an app-controlled calendar. No SQLite or CalendarKit API is required.
 Changes remain browser-local unless your callbacks save them.
 
+`New-UDManagedCalendarKit` also accepts `ReadOnlyEvents` for app-supplied
+read-only overlays, such as bookings. They are not persisted through its API.
+Leave their `calendarId` unset to keep them visible independently of the sidebar.
+
 Accepts `Id`, `DefaultView`, `WeekStartsOn`, `Language`, `Layout`, `ReadOnly`, `Theme`, and
 `Height` as above, plus:
 
 | Parameter | Meaning |
 |-----------|---------|
 | `InitialEvents` | Initial event array; defaults to empty. |
+| `Calendars` | Sidebar definitions with `id`, `label`, `color`, and optional `active`. Events belong to a calendar through `calendarId`. Visibility toggles are browser-local. |
+| `ActiveCalendarId` | Default calendar ID for newly created events. |
 | `OnEventAdd` | Callback for user-created events. |
 | `OnEventUpdate` | Callback for edits, dragging, and resizing. |
 | `OnEventDelete` | Callback for deletion. |

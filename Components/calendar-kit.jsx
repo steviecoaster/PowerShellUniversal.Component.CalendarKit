@@ -1,8 +1,9 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Scheduler } from 'calendarkit-pro';
+import { expandRecurrences, expansionRange } from 'calendarkit-pro/core';
 import { enUS, fr } from 'date-fns/locale';
 import { withComponentFeatures } from 'universal-dashboard';
-import { getComponent } from './psu-dialog';
+import { Dialog, DialogButton, getComponent } from './psu-dialog';
 
 const Typography = getComponent('mu-typography');
 
@@ -152,6 +153,15 @@ export const CalendarKitCalendar = (props) => {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [view, setView] = useState(defaultView);
   const [date, setDate] = useState(() => new Date());
+  const [viewOnlyEvent, setViewOnlyEvent] = useState(null);
+  const [calendarVisibility, setCalendarVisibility] = useState({});
+  const schedulerCalendars = useMemo(() => calendars?.map(calendar => ({
+    ...calendar,
+    active: onCalendarToggle ? calendar.active : (calendarVisibility[calendar.id] ?? calendar.active)
+  })), [calendars, onCalendarToggle, calendarVisibility]);
+  const toggleCalendar = onCalendarToggle || ((calendarId, active) => {
+    setCalendarVisibility(previous => ({ ...previous, [calendarId]: active }));
+  });
   const eventsRef = useRef([]);
   const calendarRef = useRef(null);
   const colorMode = useHostColorMode(calendarRef);
@@ -254,6 +264,38 @@ export const CalendarKitCalendar = (props) => {
     notifyHandler(onEventDelete, serializeEvent(event), setError);
   };
 
+  const handleViewOnlyInteraction = (interaction) => {
+    const eventId = interaction.target.closest('[data-ck-event-id]')?.getAttribute('data-ck-event-id');
+    if (!eventId) return;
+    const event = eventsRef.current.find(item => item.id === eventId) ||
+      expandRecurrences(eventsRef.current, expansionRange(date)).find(item => item.id === eventId);
+    // The native popup ignores per-event editability and reports deletion before callbacks run.
+    if (event?.editable === false) {
+      interaction.preventDefault();
+      interaction.stopPropagation();
+      if (interaction.type === 'click') setViewOnlyEvent(event);
+    }
+  };
+  const french = (language || locale).toLowerCase().startsWith('fr');
+  const renderViewOnlyEvent = () => {
+    const event = viewOnlyEvent;
+    const close = () => setViewOnlyEvent(null);
+    return (
+      <Dialog id={`${id}-event-details`} title={event.title} onClose={close} themeSourceRef={calendarRef}>
+        <p>{french ? 'Cet evenement est en lecture seule.' : 'This event is read-only.'}</p>
+        <p>{event.start.toLocaleString(locale, event.allDay
+          ? { dateStyle: 'full' } : { dateStyle: 'full', timeStyle: 'short' })}</p>
+        {event.description && <p>{event.description}</p>}
+        {event.location && <p>{event.location}</p>}
+        <div className="ud-calendar-dialog-actions">
+          <DialogButton id={`${id}-event-details-close`} onClick={close}>
+            {french ? 'Fermer' : 'Close'}
+          </DialogButton>
+        </div>
+      </Dialog>
+    );
+  };
+
   return (
     <div ref={calendarRef} id={id} className="ck-psu-calendar">
       {error && <p className="ck-psu-calendar-error" role="alert">{error}</p>}
@@ -261,7 +303,8 @@ export const CalendarKitCalendar = (props) => {
         <Typography id={`${id}-app-theme`} className="ck-psu-app-theme"
           component="span" text="" sx={appThemeStyles} />
       </Suspense>}
-      <div className="ck-psu-scheduler" style={{ height: `${height}px` }}>
+      <div className="ck-psu-scheduler" style={{ height: `${height}px` }}
+        onClickCapture={handleViewOnlyInteraction} onContextMenuCapture={handleViewOnlyInteraction}>
       {/* The scheduler caches selected events; refresh it when server versions change. */}
       <Scheduler
         key={JSON.stringify(calendarEvents.filter(event => event.version).map(event => [event.id, event.version]))}
@@ -276,14 +319,15 @@ export const CalendarKitCalendar = (props) => {
         layout={layout}
         language={language || (locale.toLowerCase().startsWith('fr') ? 'fr' : 'en')}
         locale={dateLocale}
-        calendars={calendars}
-        onCalendarToggle={onCalendarToggle}
+        calendars={schedulerCalendars}
+        onCalendarToggle={toggleCalendar}
         onEventCreate={handleCreate}
         onEventUpdate={handleUpdate}
         onEventDelete={handleDelete}
         onOccurrenceDelete={(_event, series) => handleUpdate(series)}
       />
       </div>
+      {viewOnlyEvent && renderViewOnlyEvent()}
     </div>
   );
 };
