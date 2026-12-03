@@ -1,5 +1,8 @@
-if ($PSVersionTable.PSEdition -ne 'Core' -or -not $IsWindows) {
-    throw 'CalendarKit requires PowerShell 7 or later on Windows. Windows PowerShell, Linux, and macOS are not supported.'
+if ($PSVersionTable.PSEdition -ne 'Core' -or (-not $IsWindows -and -not $IsLinux)) {
+    throw 'CalendarKit requires PowerShell 7 or later on Windows or Linux.'
+}
+if ($IsLinux -and $PSVersionTable.PSVersion -lt [version]'7.2') {
+    throw 'CalendarKit on Linux requires PowerShell 7.2 or later for Unix file permissions.'
 }
 
 $Script:AssetId = $null

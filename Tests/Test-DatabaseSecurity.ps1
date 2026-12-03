@@ -10,6 +10,50 @@ $null = New-Item -Path $testRoot -ItemType Directory
 $env:UDCALENDAR_DATABASE_PATH = $database
 
 try {
+    if (-not $IsWindows) {
+        $manifest = Join-Path $root "$moduleName\$moduleName.psd1"
+        Import-Module $manifest -Force -ErrorAction Stop
+        $directoryMode = [System.IO.File]::GetUnixFileMode($directory)
+        $expectedDirectoryMode = [System.IO.UnixFileMode]::UserRead -bor
+            [System.IO.UnixFileMode]::UserWrite -bor
+            [System.IO.UnixFileMode]::UserExecute
+        if ($directoryMode -ne $expectedDirectoryMode) {
+            throw "The database directory must be private to the PSU user; found mode $directoryMode."
+        }
+
+        [System.IO.File]::WriteAllText($database, 'test')
+        [System.IO.File]::SetUnixFileMode(
+            $database,
+            [System.IO.UnixFileMode]::UserRead -bor
+                [System.IO.UnixFileMode]::UserWrite -bor
+                [System.IO.UnixFileMode]::GroupRead -bor
+                [System.IO.UnixFileMode]::OtherRead
+        )
+        Import-Module $manifest -Force -ErrorAction Stop
+        $fileMode = [System.IO.File]::GetUnixFileMode($database)
+        $expectedFileMode = [System.IO.UnixFileMode]::UserRead -bor [System.IO.UnixFileMode]::UserWrite
+        if ($fileMode -ne $expectedFileMode) {
+            throw "The database file must be private to the PSU user; found mode $fileMode."
+        }
+
+        [System.IO.File]::WriteAllText($extra, 'keep')
+        $rejected = $false
+        try {
+            Import-Module $manifest -Force -ErrorAction Stop
+        } catch {
+            if ($_.Exception.Message -notmatch 'unrelated file or link') {
+                throw
+            }
+            $rejected = $true
+        }
+        if (-not $rejected -or -not (Test-Path -LiteralPath $extra)) {
+            throw 'Import must reject unrelated files without deleting them.'
+        }
+        Remove-Module $moduleName -Force -ErrorAction SilentlyContinue
+        Write-Host "Unix database directory security verified: $manifest"
+        return
+    }
+
     foreach ($moduleDirectory in @((Join-Path $root $moduleName), (Join-Path $root "output\$moduleName"))) {
         $manifest = Join-Path $moduleDirectory "$moduleName.psd1"
         Import-Module $manifest -Force -ErrorAction Stop

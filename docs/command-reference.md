@@ -236,7 +236,8 @@ account's PATH.
 ### Get-UDCalendarDatabasePath
 
 Returns `UDCALENDAR_DATABASE_PATH` when set. Otherwise returns
-`C:\ProgramData\CalendarKit\CalendarKit.db` (using ProgramData).
+`C:\ProgramData\CalendarKit\CalendarKit.db` on Windows or
+`$HOME/CalendarKit/CalendarKit.db` on Linux.
 Import secures the default path's directory; the command does not create files.
 Per-command `Path` overrides require separately managed filesystem permissions.
 No parameters.

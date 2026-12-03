@@ -1,12 +1,12 @@
 function Protect-CalendarDatabaseDirectory {
     <#
 .SYNOPSIS
-Protects the default CalendarKit database directory on Windows.
+Protects the default CalendarKit database directory on Windows or Linux.
 .DESCRIPTION
-Discovers the PowerShellUniversal service account, or uses the importing account
-when the service is not installed. Creates or secures a dedicated CalendarKit
-directory and its existing database files for that account, SYSTEM, and local
-administrators. Fails if the directory contains unrelated files or links.
+On Windows, discovers the PowerShellUniversal service account, or uses the
+importing account when the service is not installed, then applies restrictive
+ACLs. On Linux, restricts the directory and its existing database files to the
+current account. Fails if the directory contains unrelated files or links.
 .EXAMPLE
 Protect-CalendarDatabaseDirectory
 # Applies security to the configured default database directory.
@@ -34,6 +34,38 @@ None.
             throw "The database path must not traverse a link: $ancestor"
         }
         $ancestor = [System.IO.Path]::GetDirectoryName($ancestor)
+    }
+
+    if (-not $IsWindows) {
+        $testParameters = @{ LiteralPath = $directory }
+        if (-not (Test-Path @testParameters)) {
+            $null = [System.IO.Directory]::CreateDirectory($directory)
+        }
+        $directoryParameters = @{ LiteralPath = $directory; Force = $true; ErrorAction = 'Stop' }
+        $item = Get-Item @directoryParameters
+        if (-not $item.PSIsContainer -or ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+            throw "The CalendarKit database directory must be a real directory, not a link: $directory"
+        }
+        $directoryMode = [System.IO.UnixFileMode]::UserRead -bor
+            [System.IO.UnixFileMode]::UserWrite -bor
+            [System.IO.UnixFileMode]::UserExecute
+        [System.IO.File]::SetUnixFileMode($directory, $directoryMode)
+
+        $databaseName = [System.IO.Path]::GetFileName($path)
+        $permittedNames = @($databaseName, "$databaseName-journal", "$databaseName-wal", "$databaseName-shm")
+        $entries = @(Get-ChildItem @directoryParameters)
+        foreach ($entry in $entries) {
+            if ($entry.PSIsContainer -or ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or
+                $entry.Name -notin $permittedNames) {
+                throw "The CalendarKit directory contains an unrelated file or link; refusing to change permissions: $($entry.FullName)"
+            }
+        }
+
+        $fileMode = [System.IO.UnixFileMode]::UserRead -bor [System.IO.UnixFileMode]::UserWrite
+        foreach ($entry in $entries) {
+            [System.IO.File]::SetUnixFileMode($entry.FullName, $fileMode)
+        }
+        return
     }
 
     $serviceParameters = @{ ClassName = 'Win32_Service'; Filter = "Name='PowerShellUniversal'"; ErrorAction = 'Stop' }

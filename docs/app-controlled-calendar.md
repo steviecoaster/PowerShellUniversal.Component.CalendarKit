@@ -11,8 +11,10 @@ delete events using the calendar's own controls.
 on your PSU server. The account running PSU must be able to run `sqlite3` and
 write to the database folder.
 
-On Windows, events are saved to `C:\ProgramData\CalendarKit\CalendarKit.db`
-unless you have [configured another location](getting-started.md#2-make-sqlite-available-to-psu).
+By default, events are saved to
+`C:\ProgramData\CalendarKit\CalendarKit.db` on Windows or
+`$HOME/CalendarKit/CalendarKit.db` on Linux, unless you have
+[configured another location](getting-started.md#2-make-sqlite-available-to-psu).
 
 **Only give trusted people access to this app.** Everyone with access can edit
 all its events. For different permissions per user, use

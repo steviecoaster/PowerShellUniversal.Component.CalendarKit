@@ -47,8 +47,11 @@ Keep the bundled JavaScript with the module. Copying only the PowerShell files
 will not give PSU anything to render in the browser.
 
 Node.js is needed to build the bundle, not to run the installed component.
-The module requires PowerShell 7 or later on Windows. Windows PowerShell 5.1,
-Linux, and macOS are not supported.
+The module requires PowerShell 7 or later on Windows and PowerShell 7.2 or later
+on Linux. Raspberry Pi deployments require a 64-bit OS and ARM64 builds of
+PowerShell and PowerShell Universal; confirm your PSU release supports that
+architecture. Windows PowerShell 5.1, 32-bit Raspberry Pi OS, and macOS are not
+supported.
 
 ## 2. Make SQLite available to PSU
 
@@ -59,24 +62,30 @@ PATH**. Having it available only in your own interactive terminal is not enough.
 Restart the service after changing its environment.
 
 By default, the database is created on first use at
-`C:\ProgramData\CalendarKit\CalendarKit.db`. Importing the module creates and
-secures the containing directory, but does not create the database. The importer
-must have permission to change directory and file ACLs.
+`C:\ProgramData\CalendarKit\CalendarKit.db` on Windows or
+`$HOME/CalendarKit/CalendarKit.db` on Linux. Importing the module creates and
+secures the containing directory, but does not create the database. On Linux,
+import and run PSU as the same account so that the account owns the directory
+and database.
 
-On import, CalendarKit discovers the Windows service named `PowerShellUniversal`
-and grants its account, SYSTEM, and local Administrators full access. If that
-service is absent, it uses the importing account instead. Other ACL entries are
-removed from the directory and its existing database and SQLite sidecar files.
-The directory must be dedicated to this database, named `CalendarKit`, and
-contain no other files or links; its parent must already exist. Untrusted owners
-or links in the path cause import to fail. Check backup access and ensure all PSU processes that
-access the database use an allowed identity. Local administrators and other
-processes running as SYSTEM can still access the database.
+On Windows, CalendarKit discovers the Windows service named
+`PowerShellUniversal` and grants its account, SYSTEM, and local Administrators
+full access. If that service is absent, it uses the importing account instead.
+Other ACL entries are removed from the directory and its existing database and
+SQLite sidecar files. On Linux, the directory is restricted to mode `700` and
+existing database files to `600`, for the PSU service account only. The private
+directory also keeps newly created database files inaccessible to other users.
+
+On either platform, the directory must be dedicated to this database, named
+`CalendarKit`, and contain no other files or links; its parent must already
+exist. Untrusted owners, links in the path, or insufficient permission to
+secure the directory cause import to fail. Check backup access and ensure all
+PSU processes that access the database use the expected account.
 
 To use another location, set `UDCALENDAR_DATABASE_PATH` in every PSU process to
-the same absolute file path in a dedicated `CalendarKit` directory. The `-Path` overrides on
-individual data commands are not secured by module import; administrators must
-manage their permissions separately.
+the same absolute file path in a dedicated `CalendarKit` directory. The `-Path`
+overrides on individual data commands are not secured by module import;
+administrators must manage their permissions separately.
 
 ## 3. Check that PSU has loaded the endpoints
 

@@ -48,6 +48,12 @@ Both commands follow the app theme by default. Choose `-Theme calm`,
 CalendarKit Pro requires the PSU host to provide React 18 or 19. Verify the React
 version in your PSU deployment before using these commands.
 
+The module supports PowerShell 7+ on Windows and PowerShell 7.2+ on Linux. For
+Raspberry Pi, use a 64-bit OS and ARM64 builds of PowerShell and PowerShell
+Universal supported by your PSU release. See the
+[setup guide](docs/getting-started.md) for SQLite and Linux database-permission
+requirements.
+
 ## Quick start: supply your own events
 
 Use this as a PSU app script after installing the module:

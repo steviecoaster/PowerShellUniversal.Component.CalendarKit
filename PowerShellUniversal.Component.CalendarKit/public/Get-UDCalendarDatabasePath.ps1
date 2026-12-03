@@ -4,9 +4,10 @@ function Get-UDCalendarDatabasePath {
 Resolves the CalendarKit SQLite database path.
 .DESCRIPTION
 Returns UDCALENDAR_DATABASE_PATH when set. Otherwise uses CalendarKit\CalendarKit.db
-under ProgramData on Windows. Does not create files. Module import secures the
-default path's dedicated directory. Per-command Path overrides need separate ACLs.
-Throws when ProgramData is missing.
+under ProgramData on Windows or CalendarKit/CalendarKit.db under HOME on Linux.
+Does not create files. Module import secures the default path's dedicated
+directory. Per-command Path overrides need separate permissions.
+Throws when the required root environment variable is missing.
 .EXAMPLE
 Get-UDCalendarDatabasePath
 # Returns the database path used by the data and API functions.
@@ -20,7 +21,7 @@ System.String
     if ($env:UDCALENDAR_DATABASE_PATH) {
         return $env:UDCALENDAR_DATABASE_PATH
     }
-    if ($env:OS -eq 'Windows_NT') {
+    if ($IsWindows) {
         if (-not $env:ProgramData) {
             throw 'ProgramData is not set.'
         }
